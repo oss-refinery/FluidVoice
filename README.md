@@ -47,6 +47,15 @@ Install with Homebrew (`brew install --cask fluidvoice`) or download the latest 
 
 Dictation with a local speech model works offline after the first model download.
 
+#### Install from source without an administrator password
+
+From a checkout, run `./install.sh`. It builds the app and copies it into your
+user Applications folder (`~/Applications`) — no administrator password, no
+system-wide install. Run it again after pulling changes to upgrade in place;
+settings in `~/Library` are kept, and the copy coexists with any original
+FluidVoice install because it uses its own app identifier. Remove it with
+`./install.sh --uninstall`.
+
 Features and available models vary by platform. The features below describe the Mac app.
 
 > [!IMPORTANT]
