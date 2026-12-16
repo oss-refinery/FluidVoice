@@ -234,12 +234,14 @@ builds/
 !CONTRIBUTING.md
 !AGENTS.md
 !CLAUDE.md
-!.allomos/taskbag/project-notes.md
 !.github/pull_request_template.md
 
 # Local Claude Code settings and worktrees
 .claude/
 /.worktrees/
+
+# Allomos taskbag lives in its own private repo, not this one
+/.allomos/
 
 # Python bytecode from test helpers
 __pycache__/
