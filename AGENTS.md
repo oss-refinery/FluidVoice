@@ -1,4 +1,4 @@
-## Tasks: Allomos (v48)
+## Tasks: Allomos (v49)
 
 If `alm` is not available on this computer, ignore this section: go on with the rest of this
 file and what the person asks, and do not stop over it, edit the taskbag files by hand, or
@@ -214,13 +214,6 @@ the project notes (below).
   and which step matters most. Last, the technical detail: commit IDs, commands, task IDs, file
   names. Never open with a commit ID, a command or a file name. Details: `alm guide workflow`,
   step 5.
-- Quota: each time you read your usage (in Claude Code: `get_usage`), at the handoff gate's check
-  and whenever `alm` asks, report the figure with `alm quota --agent <your agent's id, e.g.
-  claude-code or codex> --left <percent> [--resets <local date and time>] [--account <name, only
-  if you can tell one; never an email>]`; the Allomos app shows it beside the agent. `alm claim`,
-  `alm label`, `alm release`, `alm done` and `alm handoff` ask for it when your last report is
-  missing or 30 minutes old or more: read your usage then and report it. It stays on this
-  computer: nothing to share.
 
 Shared rules: every AI agent on this project follows one set of shared rules, in AGENTS.md.
 - Shared rules live only in AGENTS.md; never add a shared rule to one agent's own file (such as
@@ -264,3 +257,8 @@ you need more, ask `alm` rather than guessing: `alm guide terms` (what they mean
 `alm guide goal` (the goal prompt: build an app from a description, release by release),
 `alm guide github-release` (publish a GitHub release and install it, when the approver asks),
 `alm guide move-cards` (card files: moving them in beside their tasks).
+
+Where this project is kept online (the project notes' `## Repositories`). Working from a copy
+without the taskbag beside it, in the cloud for example, clone what is missing from here:
+- Code: https://github.com/oss-refinery/FluidVoice (public)
+- Taskbag: https://github.com/oss-refinery/fluidvoice-taskbag (private)
