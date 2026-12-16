@@ -264,6 +264,8 @@ final class MicrophoneChangeOverlayController {
     private static let supportedBundleIdentifiers = [
         "com.FluidApp.app",
         "com.FluidApp.app.debug",
+        "com.FluidApp.fork",
+        "com.FluidApp.fork.debug",
     ]
     private var panel: NSPanel?
     private var hostingView: NSHostingView<MicrophoneChangeOverlayView>?
