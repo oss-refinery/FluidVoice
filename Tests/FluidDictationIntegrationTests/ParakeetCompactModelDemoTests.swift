@@ -74,6 +74,7 @@ private struct CompactModelReviewView: View {
                     markAISkipped: {},
                     finishOnboarding: {},
                     finishOnboardingAtGettingStarted: {},
+                    finishOnboardingBySkipping: {},
                     openAccessibilitySettings: {},
                     restartApp: {},
                     menuBarManager: self.menuBarManager,

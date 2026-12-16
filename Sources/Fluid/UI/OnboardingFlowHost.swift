@@ -21,6 +21,13 @@ extension ContentView {
             finishOnboardingAtGettingStarted: {
                 self.completeOnboardingIfPossible(selecting: .welcome)
             },
+            finishOnboardingBySkipping: {
+                // Skip leaves onboarding at once: no requirement checks, language and engine
+                // stay at their defaults and remain configurable in Speech & AI.
+                let origin = self.settings.analyticsOnboardingOrigin
+                AnalyticsService.shared.recordOnboardingStepCompleted(.language, outcome: .skipped, origin: origin, completesFlow: true)
+                self.completeOnboarding(selecting: .welcome)
+            },
             openAccessibilitySettings: self.openAccessibilitySettings,
             restartApp: self.restartApp,
             menuBarManager: self.menuBarManager,
