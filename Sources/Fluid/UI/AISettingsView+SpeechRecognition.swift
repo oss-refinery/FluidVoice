@@ -39,6 +39,11 @@ extension VoiceEngineSettingsView {
                             )
                     )
 
+                // Custom service configuration appears under the stats panel while previewed.
+                if self.viewModel.previewSpeechModel == .customOpenAI {
+                    self.customSpeechServiceSettingsCard
+                }
+
                 ScrollView(.vertical, showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 14) {
                         HStack(spacing: 6) {
@@ -440,7 +445,7 @@ extension VoiceEngineSettingsView {
                         .disabled(self.viewModel.areSpeechModelActionsBlocked)
                     }
 
-                    if !model.usesAppleLogo {
+                    if !model.usesAppleLogo && model != .customOpenAI {
                         if isSelected {
                             Button {
                                 self.viewModel.deleteSpeechModel(model)
@@ -457,6 +462,13 @@ extension VoiceEngineSettingsView {
                         }
                     }
                 }
+            } else if model == .customOpenAI {
+                // Nothing to download: point at the service configuration form instead.
+                Button("Configure") {
+                    self.viewModel.previewSpeechModel = model
+                }
+                .fluidGlassAction(prominent: true)
+                .disabled(self.viewModel.areSpeechModelActionsBlocked)
             } else {
                 ZStack(alignment: .trailing) {
                     if model.requiresExternalArtifacts {

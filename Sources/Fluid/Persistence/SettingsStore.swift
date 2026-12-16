@@ -5520,8 +5520,14 @@ final class SettingsStore: ObservableObject {
 
         case qwen3Asr17B = "qwen3-asr-1.7b"
 
+        // MARK: - Custom Service
+
+        /// A user-configured OpenAI-compatible speech recognition service.
+        /// Runs over the network; there are no local weights to download or remove.
+        case customOpenAI = "custom-openai"
+
         var canRemoveDownloadedFiles: Bool {
-            !self.usesAppleLogo && self != .qwen3Asr
+            !self.usesAppleLogo && self != .qwen3Asr && self != .customOpenAI
         }
 
         var parakeetDescriptor: ParakeetSpeechModelCatalog.Descriptor? {
@@ -5567,6 +5573,7 @@ final class SettingsStore: ObservableObject {
             case .whisperLargeTurbo: return "Whisper Large Turbo"
             case .whisperLarge: return "Whisper Large"
             case .qwen3Asr17B: return "Qwen3 ASR 1.7B"
+            case .customOpenAI: return "Custom Speech Recognition Service"
             }
         }
 
@@ -5582,6 +5589,8 @@ final class SettingsStore: ObservableObject {
             case .appleSpeechAnalyzer: return "EN, ES, FR, DE, IT, JA, KO, PT, ZH"
             case .whisperTiny, .whisperBase, .whisperSmall, .whisperMedium, .whisperLargeTurbo, .whisperLarge:
                 return "99 Languages"
+            case .customOpenAI:
+                return "Auto-Detect (ZH, EN, JA, Mixed)"
             }
         }
 
@@ -5604,6 +5613,7 @@ final class SettingsStore: ObservableObject {
             case .whisperLargeTurbo: return "~845.3 MiB"
             case .whisperLarge: return "~1.55 GiB"
             case .qwen3Asr17B: return "~2.03 GiB"
+            case .customOpenAI: return "No Download"
             }
         }
 
@@ -5623,7 +5633,7 @@ final class SettingsStore: ObservableObject {
             case .whisperLargeTurbo: return 886_381_728
             case .whisperLarge: return 1_668_741_440
             case .qwen3Asr17B: return 2_185_030_624
-            case .appleSpeech, .appleSpeechAnalyzer: return 0
+            case .appleSpeech, .appleSpeechAnalyzer, .customOpenAI: return 0
             }
         }
 
@@ -5772,6 +5782,7 @@ final class SettingsStore: ObservableObject {
             case .whisperLargeTurbo: return "Higher Quality but Faster"
             case .whisperLarge: return "Maximum Accuracy"
             case .qwen3Asr17B: return "Qwen3 - Multilingual 1.7B"
+            case .customOpenAI: return "Custom Service"
             }
         }
 
@@ -5812,6 +5823,8 @@ final class SettingsStore: ObservableObject {
                 return "Best possible accuracy. Large download and memory usage."
             case .qwen3Asr17B:
                 return "Automatically detects 30 languages. Transcribes on your Mac after you stop recording."
+            case .customOpenAI:
+                return "Send dictation audio to your own OpenAI-compatible transcription service. Auto-detects Chinese, English, Japanese, and mixed speech."
             }
         }
 
@@ -5828,8 +5841,8 @@ final class SettingsStore: ObservableObject {
                 return self.cohereV2Descriptor?.requiredMemoryGB ?? 8.0
             case .nemotronOffline, .nemotronStreaming, .nemotronStreaming320:
                 return 8.0
-            case .appleSpeech, .appleSpeechAnalyzer:
-                return 2.0 // Built-in, minimal overhead
+            case .appleSpeech, .appleSpeechAnalyzer, .customOpenAI:
+                return 2.0 // Built-in or remote service, minimal local overhead
             case .whisperTiny:
                 return 2.0
             case .whisperBase:
@@ -5882,6 +5895,7 @@ final class SettingsStore: ObservableObject {
             case .whisperLargeTurbo: return 3
             case .whisperLarge: return 1
             case .qwen3Asr17B: return 3
+            case .customOpenAI: return 4
             }
         }
 
@@ -5904,6 +5918,7 @@ final class SettingsStore: ObservableObject {
             case .whisperLargeTurbo: return 5
             case .whisperLarge: return 5
             case .qwen3Asr17B: return 5
+            case .customOpenAI: return 4
             }
         }
 
@@ -5926,6 +5941,7 @@ final class SettingsStore: ObservableObject {
             case .whisperLargeTurbo: return 0.65
             case .whisperLarge: return 0.20
             case .qwen3Asr17B: return 0.50
+            case .customOpenAI: return 0.75
             }
         }
 
@@ -5948,6 +5964,7 @@ final class SettingsStore: ObservableObject {
             case .whisperLargeTurbo: return 0.95
             case .whisperLarge: return 1.00
             case .qwen3Asr17B: return 1.00
+            case .customOpenAI: return 0.85
             }
         }
 
@@ -5983,6 +6000,9 @@ final class SettingsStore: ObservableObject {
             switch self {
             case .qwen3Asr, .qwen3Asr17B, .whisperMedium, .whisperLargeTurbo, .whisperLarge:
                 return false // Too slow for real-time chunk processing
+            case .customOpenAI:
+                // The custom service follows the user's streaming-preview toggle.
+                return SettingsStore.shared.customOpenAIASRStreamingPreviewEnabled
             default:
                 return true // All other models support streaming
             }
@@ -6009,7 +6029,8 @@ final class SettingsStore: ObservableObject {
                 return 0.2
             case .nemotronStreaming, .nemotronStreaming320:
                 return 0.32
-            case .cohereTranscribeSixBit:
+            case .cohereTranscribeSixBit, .customOpenAI:
+                // One-shot HTTP round trips; do not hammer the service with previews.
                 return 1.0
             case .cohereV2, .cohereV2Nano:
                 return self.cohereV2Descriptor?.streamingPreviewIntervalSeconds ?? 1.0
@@ -6055,7 +6076,7 @@ final class SettingsStore: ObservableObject {
                 return .qwen
             case .cohereTranscribeSixBit, .cohereV2, .cohereV2Nano:
                 return .cohere
-            case .whisperTiny, .whisperBase, .whisperSmall, .whisperMedium, .whisperLargeTurbo, .whisperLarge:
+            case .whisperTiny, .whisperBase, .whisperSmall, .whisperMedium, .whisperLargeTurbo, .whisperLarge, .customOpenAI:
                 return .openai
             }
         }
@@ -6122,6 +6143,9 @@ final class SettingsStore: ObservableObject {
                 #else
                 return false
                 #endif
+            case .customOpenAI:
+                // A configured service URL counts as installed; there are no weights to download.
+                return SettingsStore.shared.customOpenAIASRBaseURL != nil
             default:
                 // Whisper models
                 guard let whisperFile = self.whisperModelFile else { return false }
@@ -6178,6 +6202,8 @@ final class SettingsStore: ObservableObject {
                 return "Apple"
             case .whisperTiny, .whisperBase, .whisperSmall, .whisperMedium, .whisperLargeTurbo, .whisperLarge:
                 return "OpenAI"
+            case .customOpenAI:
+                return "Custom"
             }
         }
 
@@ -6204,6 +6230,8 @@ final class SettingsStore: ObservableObject {
                 return "#A2AAAD" // Apple Gray
             case .whisperTiny, .whisperBase, .whisperSmall, .whisperMedium, .whisperLargeTurbo, .whisperLarge:
                 return "#10A37F" // OpenAI Teal
+            case .customOpenAI:
+                return "#5E5CE6" // Custom service purple
             }
         }
     }
@@ -6438,6 +6466,9 @@ private extension SettingsStore {
 
         /// Unified Speech Model (replaces above two)
         static let selectedSpeechModel = "SelectedSpeechModel"
+        static let customOpenAIASRBaseURL = "CustomOpenAIASRBaseURL"
+        static let customOpenAIASRModelName = "CustomOpenAIASRModelName"
+        static let customOpenAIASRStreamingPreviewEnabled = "CustomOpenAIASRStreamingPreviewEnabled"
         static let selectedWhisperLanguageCode = "SelectedWhisperLanguageCode"
         static let selectedCohereLanguage = "SelectedCohereLanguage"
         static let selectedCohereV2Language = "SelectedCohereV2Language"
@@ -6700,49 +6731,6 @@ extension SettingsStore {
     }
 }
 
-extension SettingsStore.SpeechModel {
-    var supportedLanguageCodes: String? {
-        switch self {
-        case .parakeetTDT, .fluidParakeetMini, .fluidParakeetPico, .fluidParakeetPro:
-            return "BG, HR, CS, DA, NL, EN, ET, FI, FR, DE, EL, HU, IT, LV, LT, MT, PL, PT, RO, SK, SL, ES, SV, RU, UK"
-        case .parakeetRealtime:
-            return "EN"
-        case .cohereTranscribeSixBit, .cohereV2, .cohereV2Nano:
-            return "AR, DE, EL, EN, ES, FR, IT, JA, KO, NL, PL, PT, VI, ZH"
-        case .qwen3Asr, .qwen3Asr17B:
-            // https://huggingface.co/Qwen/Qwen3-ASR-1.7B#released-models-description-and-download
-            return "ZH, EN, YUE, AR, DE, FR, ES, PT, ID, IT, KO, RU, TH, VI, JA, TR, HI, MS, NL, SV, DA, FI, PL, CS, FIL, FA, EL, HU, MK, RO"
-        case .nemotronOffline, .nemotronStreaming, .nemotronStreaming320:
-            return "40 language-locales"
-        case .appleSpeechAnalyzer:
-            return "EN, ES, FR, DE, IT, JA, KO, PT, ZH"
-        default:
-            return nil
-        }
-    }
-
-    var supportedLanguageNames: String? {
-        switch self {
-        case .parakeetTDT, .fluidParakeetMini, .fluidParakeetPico, .fluidParakeetPro:
-            return """
-            Bulgarian, Croatian, Czech, Danish, Dutch, English, Estonian, Finnish, French, German, Greek, Hungarian, Italian, Latvian, Lithuanian, Maltese, Polish, Portuguese, Romanian, Slovak, Slovenian, Spanish, Swedish, Russian, and Ukrainian
-            """
-        case .cohereTranscribeSixBit, .cohereV2, .cohereV2Nano:
-            return "Arabic, German, Greek, English, Spanish, French, Italian, Japanese, Korean, Dutch, Polish, Portuguese, Vietnamese, and Mandarin Chinese"
-        case .qwen3Asr, .qwen3Asr17B:
-            return "Chinese, English, Cantonese, Arabic, German, French, Spanish, Portuguese, Indonesian, Italian, Korean, Russian, Thai, " +
-                "Vietnamese, Japanese, Turkish, Hindi, Malay, Dutch, Swedish, Danish, Finnish, Polish, Czech, Filipino, Persian, Greek, " +
-                "Hungarian, Macedonian, and Romanian"
-        case .nemotronOffline, .nemotronStreaming, .nemotronStreaming320:
-            return "Spanish, Italian, Portuguese, Hindi, Korean, English, German, French, Russian, Turkish, Vietnamese, Dutch, Japanese, Arabic, " +
-                "Ukrainian; Polish, Norwegian Bokmal, Finnish, Mandarin, Czech, Bulgarian, Slovak, Swedish, Croatian, Romanian, Estonian, " +
-                "Danish, and Hungarian are Alpha; Greek, Hebrew, Lithuanian, Slovenian, Latvian, Maltese, Thai, and Norwegian Nynorsk are Experimental."
-        default:
-            return nil
-        }
-    }
-}
-
 extension SettingsStore {
     enum CohereLanguage: String, CaseIterable, Identifiable, Codable {
         case arabic = "ar"
@@ -6830,6 +6818,72 @@ extension SettingsStore {
             let model = newValue == .nemotronStreaming320 ? SpeechModel.nemotronStreaming : newValue
             self.defaults.set(model.rawValue, forKey: Keys.selectedSpeechModel)
         }
+    }
+
+    // MARK: - Custom OpenAI-Compatible Speech Recognition Service
+
+    /// Base URL of the user's OpenAI-compatible transcription service, nil when unset.
+    /// Accepts the root, a `/v1` prefix, or the full endpoint; normalization happens at request time.
+    var customOpenAIASRBaseURL: String? {
+        get {
+            let stored = self.defaults.string(forKey: Keys.customOpenAIASRBaseURL)?.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard let stored, !stored.isEmpty else { return nil }
+            return stored
+        }
+        set {
+            objectWillChange.send()
+            let trimmed = newValue?.trimmingCharacters(in: .whitespacesAndNewlines)
+            if let trimmed, !trimmed.isEmpty {
+                self.defaults.set(trimmed, forKey: Keys.customOpenAIASRBaseURL)
+            } else {
+                self.defaults.removeObject(forKey: Keys.customOpenAIASRBaseURL)
+            }
+        }
+    }
+
+    /// Model name sent with every request; the service default is "whisper-1".
+    var customOpenAIASRModelName: String {
+        get {
+            let stored = self.defaults.string(forKey: Keys.customOpenAIASRModelName)?.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard let stored, !stored.isEmpty else { return "whisper-1" }
+            return stored
+        }
+        set {
+            objectWillChange.send()
+            self.defaults.set(newValue.trimmingCharacters(in: .whitespacesAndNewlines), forKey: Keys.customOpenAIASRModelName)
+        }
+    }
+
+    /// Whether live streaming previews are enabled for the custom service.
+    var customOpenAIASRStreamingPreviewEnabled: Bool {
+        get { self.defaults.bool(forKey: Keys.customOpenAIASRStreamingPreviewEnabled) }
+        set {
+            objectWillChange.send()
+            self.defaults.set(newValue, forKey: Keys.customOpenAIASRStreamingPreviewEnabled)
+        }
+    }
+
+    /// A configured service URL counts as installed; there are no weights to download.
+    var customOpenAIASRIsConfigured: Bool {
+        self.customOpenAIASRBaseURL != nil
+    }
+
+    /// The custom service API key. Keychain only: never UserDefaults, never backup exports.
+    var customOpenAIASRAPIKey: String? {
+        get { try? self.keychain.fetchKey(for: OpenAICompatibleASRProvider.keychainProviderID) }
+        set {
+            objectWillChange.send()
+            guard let newValue, !newValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                try? self.keychain.deleteKey(for: OpenAICompatibleASRProvider.keychainProviderID)
+                return
+            }
+            try? self.keychain.storeKey(newValue, for: OpenAICompatibleASRProvider.keychainProviderID)
+        }
+    }
+
+    /// Whether an API key exists, without exposing its value.
+    var hasCustomOpenAIASRAPIKey: Bool {
+        self.keychain.containsKey(for: OpenAICompatibleASRProvider.keychainProviderID)
     }
 
     /// The language Whisper should transcribe, or `nil` to detect it from each recording.
