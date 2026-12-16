@@ -73,6 +73,7 @@ struct OnboardingFlowView: View {
     let markAISkipped: () -> Void
     let finishOnboarding: () -> Void
     let finishOnboardingAtGettingStarted: () -> Void
+    let finishOnboardingBySkipping: () -> Void
     let openAccessibilitySettings: () -> Void
     let restartApp: () -> Void
     let menuBarManager: MenuBarManager
@@ -644,10 +645,12 @@ struct OnboardingFlowView: View {
 
                     self.cinematicFooter(
                         continueTitle: "Continue",
-                        canContinue: self.canContinue
-                    ) {
-                        self.handlePrimaryAction()
-                    }
+                        canContinue: self.canContinue,
+                        continueAction: { self.handlePrimaryAction() },
+                        skipTitle: "Skip",
+                        canSkip: true,
+                        skipAction: { self.finishOnboardingBySkipping() }
+                    )
                 }
                 .frame(width: proxy.size.width, height: proxy.size.height)
 
@@ -844,37 +847,6 @@ struct OnboardingFlowView: View {
             .fluidDropdownStyle()
             .frame(width: 530)
         }
-    }
-
-    private func languageSearchRow(for language: VoiceEngineLanguage) -> some View {
-        let isSelected = self.selectedLanguageID == language.id
-
-        return Button {
-            self.selectOnboardingLanguage(language)
-        } label: {
-            HStack(spacing: 10) {
-                Text(language.displayName)
-                    .font(.fluidSystem(size: 13, weight: .semibold))
-                    .foregroundStyle(.white)
-
-                Spacer()
-
-                if isSelected {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.fluidSystem(size: 13, weight: .bold))
-                        .foregroundStyle(FluidOnboardingLandingColors.blue)
-                }
-            }
-            .padding(.horizontal, 10)
-            .frame(height: 34)
-            .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(isSelected ? FluidOnboardingLandingColors.blue.opacity(0.14) : Color.white.opacity(0.045))
-            )
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .focusable(false)
     }
 
     private func cinematicFooter(
