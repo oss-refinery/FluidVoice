@@ -226,17 +226,20 @@ benchmark_reports/
 icon_work/
 sample/
 .codex
-AGENTS.md
 builds/
 
 # Internal Markdown plans and reports stay local by default
 *.md
 !README.md
 !CONTRIBUTING.md
+!AGENTS.md
+!CLAUDE.md
+!.allomos/taskbag/project-notes.md
 !.github/pull_request_template.md
 
 # Local Claude Code settings and worktrees
 .claude/
+/.worktrees/
 
 # Python bytecode from test helpers
 __pycache__/
