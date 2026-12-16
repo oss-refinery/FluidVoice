@@ -194,7 +194,7 @@ struct ContentView: View {
         }
     }
 
-    @EnvironmentObject private var appServices: AppServices
+    @EnvironmentObject var appServices: AppServices
     @StateObject private var meetingHistorySnapshot = MeetingHistorySnapshot()
     @State private var requestedMeetingRoute: MeetingRoute?
     @State private var meetingSummaryToResume: MeetingSessionID?
@@ -202,8 +202,8 @@ struct ContentView: View {
     @StateObject private var popupPresence = FluidPopupPresence()
     @StateObject private var commandModeService = CommandModeService()
     @StateObject private var rewriteModeService = RewriteModeService()
-    @EnvironmentObject private var menuBarManager: MenuBarManager
-    @ObservedObject private var settings = SettingsStore.shared
+    @EnvironmentObject var menuBarManager: MenuBarManager
+    @ObservedObject var settings = SettingsStore.shared
 
     /// Computed properties to access shared services from AppServices container
     /// This maintains backward compatibility with the existing code while
@@ -219,7 +219,7 @@ struct ContentView: View {
         self.appServices.audioObserver
     }
 
-    @Environment(\.theme) private var theme
+    @Environment(\.theme) var theme
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var accessibilityReduceMotion
     @State private var hotkeyManager: GlobalHotkeyManager? = nil
@@ -231,7 +231,7 @@ struct ContentView: View {
     @State private var isSavingCancelledRecording = false
 
     @State private var appear = false
-    @State private var accessibilityEnabled = false
+    @State var accessibilityEnabled = false
     @State private var primaryDictationShortcuts: [HotkeyShortcut] = SettingsStore.shared.primaryDictationShortcuts
     @State private var promptModeHotkeyShortcut: HotkeyShortcut = SettingsStore.shared.promptModeHotkeyShortcut
     @State private var commandModeHotkeyShortcut: HotkeyShortcut? = SettingsStore.shared.commandModeHotkeyShortcut
@@ -254,13 +254,13 @@ struct ContentView: View {
     }
 
     @State private var pendingAIReprocess: PendingAIReprocess?
-    @State private var activeShortcutRecordingTarget: ShortcutRecordingTarget? = nil
+    @State var activeShortcutRecordingTarget: ShortcutRecordingTarget? = nil
     @State private var currentRecordingModifierKeyCodes: Set<UInt16> = []
     @State private var pendingModifierKeyCodes: Set<UInt16> = []
     @State private var pendingModifierFlags: NSEvent.ModifierFlags = []
     @State private var pendingModifierKeyCode: UInt16?
     @State private var pendingModifierOnly = false
-    @State private var shortcutRecordingMessage: String? = nil
+    @State var shortcutRecordingMessage: String? = nil
     @State private var shortcutCaptureMonitor: Any?
     @FocusState private var isTranscriptionFocused: Bool
 
@@ -320,7 +320,7 @@ struct ContentView: View {
     @State private var launchAtStartup: Bool = SettingsStore.shared.launchAtStartup
     @State private var showInDock: Bool = SettingsStore.shared.showInDock
     @State private var showRestartPrompt: Bool = false
-    @State private var didOpenAccessibilityPane: Bool = false
+    @State var didOpenAccessibilityPane: Bool = false
     private let accessibilityRestartFlagKey = "FluidVoice_AccessibilityRestartPending"
     private let hasAutoRestartedForAccessibilityKey = "FluidVoice_HasAutoRestartedForAccessibility"
     @State private var accessibilityPollingTask: Task<Void, Never>?
@@ -1944,35 +1944,6 @@ struct ContentView: View {
         case .history:
             return AnyView(TranscriptionHistoryView())
         }
-    }
-
-    private var onboardingOnlyView: some View {
-        OnboardingFlowView(
-            currentStep: Binding(
-                get: { self.settings.onboardingCurrentStep },
-                set: { self.settings.onboardingCurrentStep = $0 }
-            ),
-            accessibilityEnabled: self.accessibilityEnabled,
-            accessibilitySetupInProgress: self.didOpenAccessibilityPane,
-            markAISkipped: {
-                self.settings.onboardingAISkipped = true
-                self.settings.setDictationPromptSelection(.off)
-            },
-            finishOnboarding: {
-                self.completeOnboardingIfPossible()
-            },
-            finishOnboardingAtGettingStarted: {
-                self.completeOnboardingIfPossible(selecting: .welcome)
-            },
-            openAccessibilitySettings: self.openAccessibilitySettings,
-            restartApp: self.restartApp,
-            menuBarManager: self.menuBarManager,
-            activeShortcutRecordingTarget: self.$activeShortcutRecordingTarget,
-            shortcutRecordingMessage: self.$shortcutRecordingMessage,
-            theme: self.theme
-        )
-        .environmentObject(self.appServices)
-        .ignoresSafeArea(.container, edges: .top)
     }
 
     // MARK: - Welcome Guide
@@ -5996,7 +5967,7 @@ extension ContentView {
         self.completeOnboarding(selecting: target)
     }
 
-    private func completeOnboarding(selecting target: SidebarItem? = nil) {
+    func completeOnboarding(selecting target: SidebarItem? = nil) {
         self.settings.onboardingCompleted = true
         self.navigateToApp(target ?? .welcome)
     }
