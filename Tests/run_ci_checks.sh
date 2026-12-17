@@ -78,6 +78,10 @@ PYCERT
     fi
 fi
 
+# Fail before anything heavy when a source file grew past the project's
+# line limit; the check needs no Xcode build and no signing.
+run_check file-size sh Tests/run_file_size_checks.sh
+
 # CI already gates this job on its Linux SwiftLint job. Local runs must perform
 # that check too; formatting validation must not silently edit the tested tree.
 if [ "${GITHUB_ACTIONS:-false}" != "true" ]; then
