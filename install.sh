@@ -23,7 +23,7 @@ set -euo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "$0")" && pwd)"
 DERIVED_DATA_PATH="${FLUIDVOICE_DERIVED_DATA_PATH:-${PROJECT_DIR}/DerivedData}"
-DEFAULT_APP_PATH="${DERIVED_DATA_PATH}/Build/Products/Debug/FluidVoice Debug.app"
+DEFAULT_APP_PATH="${DERIVED_DATA_PATH}/Build/Products/Debug/FluidVoiceMod Debug.app"
 
 # The original FluidVoice app owns these identifiers; this fork installs under
 # its own identifiers (com.FluidApp.fork*) so both can coexist on one Mac.
@@ -95,7 +95,7 @@ install_app() {
     fi
 
     if app_is_running "${app_path}"; then
-        fail "FluidVoice appears to be running. Quit it first, or rerun with --force to replace it anyway." 5
+        fail "FluidVoiceMod appears to be running. Quit it first, or rerun with --force to replace it anyway." 5
     fi
 
     mkdir -p "${install_dir}"
@@ -121,7 +121,7 @@ install_app() {
     local version bundle_id
     version="$(plist_value CFBundleShortVersionString "${app_path}")"
     bundle_id="$(plist_value CFBundleIdentifier "${app_path}")"
-    printf 'Installed FluidVoice %s (%s) to %s\n' "${version:-unknown version}" "${bundle_id:-unknown identifier}" "${target}"
+    printf 'Installed FluidVoiceMod %s (%s) to %s\n' "${version:-unknown version}" "${bundle_id:-unknown identifier}" "${target}"
     printf 'No administrator password was needed; this is your user Applications folder.\n'
     printf 'Your settings in ~/Library are untouched, so upgrades keep them.\n'
 }
@@ -131,11 +131,11 @@ uninstall_app() {
     local install_dir="${FLUIDVOICE_INSTALL_DIR:-"${HOME}/Applications"}"
     local target="${install_dir}/${app_name}"
     if [ ! -d "${target}" ]; then
-        printf 'FluidVoice is not installed at %s\n' "${target}"
+        printf 'FluidVoiceMod is not installed at %s\n' "${target}"
         return 0
     fi
     if app_is_running "${target}"; then
-        fail "FluidVoice appears to be running. Quit it first, or rerun with --force." 5
+        fail "FluidVoiceMod appears to be running. Quit it first, or rerun with --force." 5
     fi
     rm -rf "${target}"
     printf 'Removed %s\n' "${target}"
@@ -202,7 +202,7 @@ if [ "${force}" = "1" ]; then
 fi
 
 if [ "${mode}" = "uninstall" ]; then
-    uninstall_name="FluidVoice Debug.app"
+    uninstall_name="FluidVoiceMod Debug.app"
     if [ -n "${source_app}" ]; then
         uninstall_name="$(basename "${source_app}")"
     fi

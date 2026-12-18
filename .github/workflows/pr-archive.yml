@@ -32,7 +32,7 @@ jobs:
       AUTHOR_ASSOCIATION: ${{ github.event.pull_request.author_association }}
       PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
       PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-      APP_NAME: "FluidVoice #${{ github.event.pull_request.number }}"
+      APP_NAME: "FluidVoiceMod #${{ github.event.pull_request.number }}"
       BUNDLE_IDENTIFIER: com.FluidApp.app.pr${{ github.event.pull_request.number }}
 
     steps:
@@ -114,9 +114,9 @@ jobs:
         run: |
           set -euo pipefail
 
-          ORIGINAL_APP_PATH="$ARCHIVE_PATH/Products/Applications/FluidVoice.app"
+          ORIGINAL_APP_PATH="$ARCHIVE_PATH/Products/Applications/FluidVoiceMod.app"
           APP_PATH="$ARCHIVE_PATH/Products/Applications/$APP_NAME.app"
-          EXECUTABLE_PATH="$APP_PATH/Contents/MacOS/FluidVoice"
+          EXECUTABLE_PATH="$APP_PATH/Contents/MacOS/FluidVoiceMod"
           INFO_PLIST="$APP_PATH/Contents/Info.plist"
           ARCHIVE_INFO_PLIST="$ARCHIVE_PATH/Info.plist"
           MANIFEST_PATH="$STAGING_PATH/build-manifest.json"
@@ -293,7 +293,7 @@ jobs:
 
           ditto -x -k "$APP_ZIP" "$VERIFY_PATH"
           VERIFIED_APP_PATH="$VERIFY_PATH/$APP_NAME.app"
-          test -x "$VERIFIED_APP_PATH/Contents/MacOS/FluidVoice"
+          test -x "$VERIFIED_APP_PATH/Contents/MacOS/FluidVoiceMod"
           test -L "$VERIFIED_APP_PATH/Contents/Frameworks/CTranscribe.framework/Versions/Current"
           codesign --verify --deep --strict --verbose=2 "$VERIFIED_APP_PATH"
           if [[ "$(codesign -d --entitlements - --xml "$VERIFIED_APP_PATH" 2>/dev/null | plutil -extract 'com\.apple\.security\.device\.audio-input' raw -o - -)" != "true" ]]; then

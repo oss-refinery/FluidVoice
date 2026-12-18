@@ -183,6 +183,21 @@ fi
 "${TEST_HOME}/Applications/${APP_NAME}/Contents/MacOS/fv-installer-test"
 pass_case "installed executable runs"
 
+# 12. The default build path and messages name the fork app FluidVoiceMod.
+make_fake_app "${WORK_DIR}/src4/FluidVoiceMod Debug.app" "${FORK_ID}" "4.0.0" "fv-mod-test"
+output="$(run_installer --app "${WORK_DIR}/src4/FluidVoiceMod Debug.app")"
+if [ -d "${TEST_HOME}/Applications/FluidVoiceMod Debug.app" ] \
+    && grep -q "Installed FluidVoiceMod" <<<"${output}"; then
+    pass_case "the fork app bundle installs under the Mod name and is reported as FluidVoiceMod"
+else
+    fail_case "the fork app bundle installs under the Mod name and is reported as FluidVoiceMod (output: ${output})"
+fi
+if grep -q 'FluidVoiceMod Debug.app' "${repo_dir}/install.sh"; then
+    pass_case "the installer defaults to the FluidVoiceMod Debug build product"
+else
+    fail_case "the installer defaults to the FluidVoiceMod Debug build product"
+fi
+
 printf '\n%d tests run, %d failed\n' "${tests_run}" "${failures}"
 if [ "${failures}" -gt 0 ]; then
     exit 1

@@ -123,7 +123,7 @@ To run `fluidvoice` from any directory, link the bundled executable into `~/.loc
 
 ```bash
 mkdir -p "$HOME/.local/bin"
-ln -s "/Applications/FluidVoice.app/Contents/Helpers/fluidvoice" "$HOME/.local/bin/fluidvoice"
+ln -s "/Applications/FluidVoiceMod.app/Contents/Helpers/fluidvoice" "$HOME/.local/bin/fluidvoice"
 ```
 
 If `~/.local/bin` is missing from your `PATH`, run `export PATH="$HOME/.local/bin:$PATH"` in your current terminal and add that line to `~/.zshrc` for future zsh sessions.
@@ -287,7 +287,7 @@ Run a signed Debug build using the script:
 ./build.sh
 ```
 
-The signed build is written to `DerivedData/Build/Products/Debug/FluidVoice Debug.app`.
+The signed build is written to `DerivedData/Build/Products/Debug/FluidVoiceMod Debug.app`.
 Keep launching that product after each rebuild so macOS can preserve its Accessibility
 authorization.
 
