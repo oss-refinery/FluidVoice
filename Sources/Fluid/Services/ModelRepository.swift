@@ -155,6 +155,9 @@ final class ModelRepository {
         guard let url = URL(string: urlString), let host = url.host else { return false }
         let hostLower = host.lowercased()
         if hostLower == "localhost" || hostLower == "127.0.0.1" { return true }
+        // A .local name resolves through mDNS to a machine on the user's own network,
+        // like the LAN IPs below, so its endpoint is local too.
+        if hostLower.hasSuffix(".local") { return true }
         if hostLower.hasPrefix("127.") || hostLower.hasPrefix("10.") || hostLower.hasPrefix("192.168.") { return true }
         if hostLower.hasPrefix("172.") {
             let components = hostLower.split(separator: ".")

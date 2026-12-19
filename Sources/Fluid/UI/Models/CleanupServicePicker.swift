@@ -136,7 +136,7 @@ struct CleanupServicePicker: View {
     /// Routes every dictation shortcut through the provider and keeps its current model.
     private func use(_ service: DictationProviderRoute.CleanupService) {
         guard !self.viewModel.cleanupRunsThrough(service.providerID) else { return }
-        self.viewModel.routeDictationThroughProvider()
+        self.viewModel.routeDictationThroughProvider(providerID: service.providerID)
         self.refresh()
     }
 }

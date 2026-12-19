@@ -47,8 +47,7 @@ enum DictationAIPostProcessingGate {
         if route.usesPrivateAI { return privateAIAvailable() }
         let providerID = route.providerID.trimmingCharacters(in: .whitespacesAndNewlines)
         let model = route.model.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !providerID.isEmpty, !model.isEmpty else { return false }
-        guard let storedFingerprint = settings.verifiedProviderFingerprints[route.providerKey] else { return false }
+        guard !providerID.isEmpty, !model.isEmpty, let storedFingerprint = settings.verifiedProviderFingerprints[route.providerKey] else { return false }
 
         let baseURL = route.baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
         let apiKey = route.apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -97,6 +96,8 @@ enum DictationAIPostProcessingGate {
 
         if hostLower == "localhost" || hostLower == "127.0.0.1" { return true }
         if hostLower.hasPrefix("127.") || hostLower.hasPrefix("10.") || hostLower.hasPrefix("192.168.") { return true }
+        // A .local name resolves through mDNS to a machine on the user's own network.
+        if hostLower.hasSuffix(".local") { return true }
 
         if hostLower.hasPrefix("172.") {
             let components = hostLower.split(separator: ".")

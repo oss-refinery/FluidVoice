@@ -362,11 +362,12 @@ enum CleanupServiceRoutingTests {
     static func main() {
         testCleanupServicesListVerifiedProvidersWithModelsAndPutTheSelectedOneFirst()
         testDefaultCleanupRunsThroughTheVerifiedCustomProviderWithoutFluidIntelligence()
+        testSelectingTheProviderAppliesTheDefaultCleanupRoute()
         if failures > 0 {
             print("FAILURES: \(failures)")
             exit(1)
         }
-        print("PASS: cleanup service routing (\(2) suites)")
+        print("PASS: cleanup service routing (\(3) suites)")
     }
 
     /// Mirrors testCleanupServicesListVerifiedProvidersWithModelsAndPutTheSelectedOneFirst.
@@ -440,6 +441,68 @@ enum CleanupServiceRoutingTests {
             settings.verifiedProviderFingerprints = [:]
             expect(!DictationProviderRoute.cleanupRunsThrough(settings: settings, providerID: providerID, selection: .default),
                    "An unverified fingerprint stops cleanup")
+        }
+    }
+
+    /// The reported bug: a verified provider with models, but no selected provider,
+    /// so nothing applied when the picker chose it. What choosing a service must do
+    /// (select the provider and pick its model, clearing a stale default configuration)
+    /// must make the default route resolve to it.
+    private static func testSelectingTheProviderAppliesTheDefaultCleanupRoute() {
+        withRestoredDefaults(
+            keys: [
+                "SelectedProviderID",
+                "SelectedModelByProvider",
+                "AvailableModelsByProvider",
+                "VerifiedProviderFingerprints",
+                "DictationPromptConfigurations",
+                "DictationPromptOff",
+                "SelectedDictationPromptID",
+                "PromptModeSelectedPromptID",
+                "SecondaryDictationPromptOff",
+            ]
+        ) {
+            let settings = SettingsStore.shared
+            let providerID = "custom-cleanup-service"
+            let baseURL = "http://some-machine.local/v1"
+            settings.savedProviders = [
+                SettingsStore.SavedProvider(id: providerID, name: "Custom Cleanup", baseURL: baseURL, models: ["cleanup-model"]),
+            ]
+            settings.selectedProviderID = ""
+            settings.selectedModelByProvider = [:]
+            settings.verifiedProviderFingerprints = [
+                "custom:\(providerID)": DictationAIPostProcessingGate.providerFingerprint(baseURL: baseURL, apiKey: "") ?? "",
+            ]
+            // A stale default configuration pins the route to an old provider.
+            settings.dictationPromptConfigurations = [
+                "__default__": SettingsStore.DictationPromptConfiguration(providerID: "old-service", modelName: "old-model"),
+            ]
+            settings.setDictationPromptSelection(.off, for: .primary)
+            settings.setDictationPromptSelection(.off, for: .secondary)
+
+            expect(!DictationProviderRoute.isDictationDefaultAvailable(settings: settings),
+                   "Nothing applies while no provider is selected")
+
+            // The steps the picker takes when choosing the service, on the store only.
+            settings.selectedProviderID = providerID
+            let models = settings.savedProviders.first(where: { $0.id == providerID })?.models ?? []
+            if (settings.selectedModelByProvider["custom:\(providerID)"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                settings.selectedModelByProvider = ["custom:\(providerID)": models.first ?? ""]
+            }
+            var defaultConfiguration = settings.dictationPromptConfiguration(for: .default)
+            defaultConfiguration.providerID = ""
+            defaultConfiguration.modelName = ""
+            settings.dictationPromptConfigurations["__default__"] = defaultConfiguration
+            settings.setDictationPromptSelection(.default, for: .primary)
+            settings.setDictationPromptSelection(.default, for: .secondary)
+
+            expect(settings.selectedProviderID == providerID, "Choosing the service selects its provider")
+            expect(settings.selectedModelByProvider["custom:\(providerID)"] == "cleanup-model",
+                   "Choosing the service keeps a model selected for it")
+            expect(DictationProviderRoute.isDictationDefaultAvailable(settings: settings),
+                   "The default route is available after choosing the service")
+            expect(DictationProviderRoute.cleanupRunsThrough(settings: settings, providerID: providerID, selection: .default),
+                   "Cleanup runs through the chosen provider")
         }
     }
 }

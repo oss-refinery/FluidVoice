@@ -19,7 +19,25 @@ extension AIEnhancementSettingsViewModel {
     /// Turns every dictation shortcut into the default prompt, so cleanup follows
     /// the provider the picker chose. An "only listed apps" scope with no bindings
     /// would silence every app, so it widens to all apps, like the Smart choice.
-    func routeDictationThroughProvider() {
+    /// The provider becomes the selected one too, so the `.default` route resolves
+    /// to it: a stale default configuration would otherwise keep the route pinned
+    /// elsewhere and nothing would apply.
+    func routeDictationThroughProvider(providerID: String) {
+        let trimmed = providerID.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty {
+            self.settings.selectedProviderID = trimmed
+            self.selectedProviderID = trimmed
+            self.handleProviderChange(trimmed)
+            if (self.selectedModelByProvider[self.providerKey(for: trimmed)] ?? "")
+                .trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            {
+                self.selectModel(self.models(for: trimmed).first ?? "", for: trimmed)
+            }
+            var defaultConfiguration = self.settings.dictationPromptConfiguration(for: .default)
+            defaultConfiguration.providerID = ""
+            defaultConfiguration.modelName = ""
+            self.settings.setDictationPromptConfiguration(defaultConfiguration, for: .default)
+        }
         for slot in SettingsStore.DictationShortcutSlot.allCases {
             self.settings.setDictationPromptSelection(.default, for: slot)
         }
