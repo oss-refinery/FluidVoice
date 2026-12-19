@@ -75,6 +75,8 @@ final class DictationE2ETests: XCTestCase {
 
     private let verifiedProviderFingerprintsKey = "VerifiedProviderFingerprints"
     private let verifiedPrivateAIModelFingerprintsKey = "VerifiedPrivateAIModelFingerprints"
+    private let providerModelVerificationsKey = "ProviderModelVerificationsV1"
+    private let modelReasoningConfigsKey = "ModelReasoningConfigs"
 
     private var punctuationFormattingDefaultsKeys: [String] {
         [
@@ -2040,6 +2042,144 @@ extension DictationE2ETests {
 
         XCTAssertEqual(coordinator.draftProviderID, "openai")
         XCTAssertEqual(coordinator.draftModel, "second")
+    }
+
+    /// Regression: editing an external provider's settings used to clear only the
+    /// VerifiedProviderFingerprints the dictation gate reads, while the Manage page kept
+    /// showing "Model verified" from ProviderModelVerificationsV1, leaving no way to
+    /// re-verify and no AI post-processing during dictation.
+    func testExternalProviderSettingsEditKeepsBothVerificationStatesInSync() {
+        self.withRestoredDefaults(
+            keys: [
+                self.savedProvidersKey,
+                self.selectedProviderIDKey,
+                self.availableModelsByProviderKey,
+                self.selectedModelByProviderKey,
+                self.verifiedProviderFingerprintsKey,
+                self.providerModelVerificationsKey,
+            ]
+        ) {
+            let settings = SettingsStore.shared
+            let providerID = "external-service"
+            let originalURL = "http://127.0.0.1:1234/v1"
+            settings.selectedProviderID = providerID
+            settings.savedProviders = [
+                SettingsStore.SavedProvider(id: providerID, name: "External Service", baseURL: originalURL, models: ["model-x"]),
+            ]
+            settings.availableModelsByProvider = ["custom:\(providerID)": ["model-x"]]
+            settings.selectedModelByProvider = ["custom:\(providerID)": "model-x"]
+            settings.verifiedProviderFingerprints = [
+                "custom:\(providerID)": DictationAIPostProcessingGate.providerFingerprint(baseURL: originalURL, apiKey: "") ?? "",
+            ]
+            UserDefaults.standard.set(
+                [
+                    ProviderModelVerificationStore.identity(
+                        providerID: providerID,
+                        baseURL: originalURL,
+                        apiKey: "",
+                        model: "model-x"
+                    ): 1_700_000_000.0,
+                ],
+                forKey: self.providerModelVerificationsKey
+            )
+
+            let viewModel = AIEnhancementSettingsViewModel(
+                settings: settings,
+                menuBarManager: MenuBarManager(),
+                promptTest: .shared
+            )
+            viewModel.loadSettings()
+
+            // A verified provider reports verified in both the Manage badge and the gate.
+            XCTAssertTrue(viewModel.isModelVerified(for: providerID))
+            XCTAssertTrue(DictationAIPostProcessingGate.isProviderConfigured(providerID: providerID, model: "model-x"))
+
+            // The user edits the provider settings in Manage.
+            viewModel.updateCustomProviderBaseURL("http://127.0.0.1:1235/v1", for: providerID)
+
+            // Both states fall back together: the badge stops claiming verified, so the
+            // Verify button returns, and the gate agrees that post-processing is unavailable.
+            XCTAssertNil(settings.verifiedProviderFingerprints["custom:\(providerID)"])
+            XCTAssertFalse(viewModel.isModelVerified(for: providerID))
+            XCTAssertFalse(DictationAIPostProcessingGate.isProviderConfigured(providerID: providerID, model: "model-x"))
+
+            // Re-verification success writes both stores together, restoring both states.
+            let updatedURL = "http://127.0.0.1:1235/v1"
+            settings.verifiedProviderFingerprints = [
+                "custom:\(providerID)": DictationAIPostProcessingGate.providerFingerprint(baseURL: updatedURL, apiKey: "") ?? "",
+            ]
+            UserDefaults.standard.set(
+                [
+                    ProviderModelVerificationStore.identity(
+                        providerID: providerID,
+                        baseURL: updatedURL,
+                        apiKey: "",
+                        model: "model-x"
+                    ): 1_700_000_100.0,
+                ],
+                forKey: self.providerModelVerificationsKey
+            )
+
+            XCTAssertTrue(DictationAIPostProcessingGate.isProviderConfigured(providerID: providerID, model: "model-x"))
+            XCTAssertTrue(viewModel.isModelVerified(for: providerID))
+        }
+    }
+
+    /// A reasoning-parameter edit changes neither the fingerprint nor the model identity,
+    /// so both verification states must stay verified together instead of diverging.
+    func testReasoningConfigChangeKeepsBothVerificationStatesInSync() {
+        self.withRestoredDefaults(
+            keys: [
+                self.savedProvidersKey,
+                self.selectedProviderIDKey,
+                self.availableModelsByProviderKey,
+                self.selectedModelByProviderKey,
+                self.verifiedProviderFingerprintsKey,
+                self.providerModelVerificationsKey,
+                self.modelReasoningConfigsKey,
+            ]
+        ) {
+            let settings = SettingsStore.shared
+            let providerID = "external-service"
+            let baseURL = "http://127.0.0.1:1234/v1"
+            settings.selectedProviderID = providerID
+            settings.savedProviders = [
+                SettingsStore.SavedProvider(id: providerID, name: "External Service", baseURL: baseURL, models: ["model-x"]),
+            ]
+            settings.availableModelsByProvider = ["custom:\(providerID)": ["model-x"]]
+            settings.selectedModelByProvider = ["custom:\(providerID)": "model-x"]
+            settings.verifiedProviderFingerprints = [
+                "custom:\(providerID)": DictationAIPostProcessingGate.providerFingerprint(baseURL: baseURL, apiKey: "") ?? "",
+            ]
+            UserDefaults.standard.set(
+                [
+                    ProviderModelVerificationStore.identity(
+                        providerID: providerID,
+                        baseURL: baseURL,
+                        apiKey: "",
+                        model: "model-x"
+                    ): 1_700_000_000.0,
+                ],
+                forKey: self.providerModelVerificationsKey
+            )
+
+            let viewModel = AIEnhancementSettingsViewModel(
+                settings: settings,
+                menuBarManager: MenuBarManager(),
+                promptTest: .shared
+            )
+            viewModel.loadSettings()
+            XCTAssertTrue(viewModel.isModelVerified(for: providerID))
+
+            viewModel.editingReasoningEnabled = true
+            viewModel.editingReasoningParamName = "reasoning_effort"
+            viewModel.editingReasoningParamValue = "high"
+            viewModel.saveReasoningConfig()
+
+            XCTAssertTrue(viewModel.isReasoningEnabled(for: providerID))
+            XCTAssertTrue(viewModel.isModelVerified(for: providerID))
+            XCTAssertTrue(DictationAIPostProcessingGate.isProviderConfigured(providerID: providerID, model: "model-x"))
+        }
     }
 
     func testLMStudioCleanupRouteIsIndependentOfFluidIntelligenceProviderState() {

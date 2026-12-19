@@ -1,6 +1,5 @@
 import AppKit
 import Combine
-import CryptoKit
 import Security
 import SwiftUI
 import UniformTypeIdentifiers
@@ -456,6 +455,9 @@ final class AIEnhancementSettingsViewModel: ObservableObject {
     func resetVerification(for providerID: String) {
         let key = self.providerKey(for: providerID)
         self.settings.verifiedProviderFingerprints.removeValue(forKey: key)
+        // Keep the per-model check record in sync with the provider fingerprint, so the
+        // Manage page cannot keep claiming "Model verified" while dictation gating fails.
+        self.modelVerifications.remove(self.modelVerificationIdentity(for: providerID))
         if providerID == PrivateAIProviderFeature.shared.providerID {
             let selectedModelID = self.settings.selectedModelByProvider[key]
                 ?? PrivateAIIntegrationService.configuredModelID
@@ -1049,7 +1051,10 @@ final class AIEnhancementSettingsViewModel: ObservableObject {
     }
 
     func isModelVerified(for providerID: String) -> Bool {
-        self.modelVerifications.contains(self.modelVerificationIdentity(for: providerID))
+        guard self.modelVerifications.contains(self.modelVerificationIdentity(for: providerID)) else { return false }
+        // The dictation gate trusts the provider fingerprint only; the badge must not
+        // claim "Model verified" unless that same gate would let post-processing run.
+        return DictationAIPostProcessingGate.isProviderConfigured(providerID: providerID, model: self.selectedModel(for: providerID))
     }
 
     func canUseProviderWithoutVerification(_ providerID: String) -> Bool {
@@ -1464,16 +1469,6 @@ final class AIEnhancementSettingsViewModel: ObservableObject {
         return ""
     }
 
-    private func fingerprint(baseURL: String, apiKey: String) -> String? {
-        let trimmedBase = baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
-        let trimmedKey = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        // Only require baseURL - API key can be empty for local providers (Ollama, LM Studio, etc.)
-        guard !trimmedBase.isEmpty else { return nil }
-        let input = "\(trimmedBase)|\(trimmedKey)"
-        let digest = SHA256.hash(data: Data(input.utf8))
-        return digest.map { String(format: "%02x", $0) }.joined()
-    }
-
     private func privateAIFingerprint(for modelID: String) -> String {
         PrivateAIProviderFeature.verificationFingerprint(for: modelID)
     }
@@ -1488,7 +1483,7 @@ final class AIEnhancementSettingsViewModel: ObservableObject {
     }
 
     private func storeVerificationFingerprint(for providerID: String, baseURL: String, apiKey: String) {
-        guard let fingerprint = self.fingerprint(baseURL: baseURL, apiKey: apiKey) else { return }
+        guard let fingerprint = DictationAIPostProcessingGate.providerFingerprint(baseURL: baseURL, apiKey: apiKey) else { return }
         let key = self.providerKey(for: providerID)
         var fingerprints = self.settings.verifiedProviderFingerprints
         fingerprints[key] = fingerprint
@@ -1502,9 +1497,11 @@ final class AIEnhancementSettingsViewModel: ObservableObject {
         guard let stored = self.settings.verifiedProviderFingerprints[key] else { return }
         let baseURL = self.providerBaseURL(for: providerID)
         let apiKey = self.providerAPIKey(for: providerID)
-        let current = self.fingerprint(baseURL: baseURL, apiKey: apiKey)
+        let current = DictationAIPostProcessingGate.providerFingerprint(baseURL: baseURL, apiKey: apiKey)
         if current != stored {
             self.settings.verifiedProviderFingerprints.removeValue(forKey: key)
+            // A changed endpoint or credential also retires the per-model check record.
+            self.modelVerifications.remove(self.modelVerificationIdentity(for: providerID))
             self.connectionStatusByProvider[providerID] = .unknown
             self.clearConnectionError(for: providerID)
         }
@@ -1513,6 +1510,9 @@ final class AIEnhancementSettingsViewModel: ObservableObject {
     private func invalidateVerification(for providerID: String) {
         let key = self.providerKey(for: providerID)
         self.settings.verifiedProviderFingerprints.removeValue(forKey: key)
+        // Editing provider settings invalidates both verification stores together, so the
+        // Manage page offers re-verification instead of a stale "Model verified" badge.
+        self.modelVerifications.remove(self.modelVerificationIdentity(for: providerID))
         self.connectionStatusByProvider[providerID] = .unknown
         self.clearConnectionError(for: providerID)
     }
@@ -1536,7 +1536,7 @@ final class AIEnhancementSettingsViewModel: ObservableObject {
             }
             let baseURL = self.providerBaseURL(for: providerID)
             let apiKey = self.providerAPIKey(for: providerID)
-            let current = self.fingerprint(baseURL: baseURL, apiKey: apiKey)
+            let current = DictationAIPostProcessingGate.providerFingerprint(baseURL: baseURL, apiKey: apiKey)
             if current == stored {
                 statuses[providerID] = .success
             } else if statuses[providerID] == .success {
