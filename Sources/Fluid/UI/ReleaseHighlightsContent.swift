@@ -52,7 +52,7 @@ struct ReleaseHighlightsContent {
             destination: .meetings
         )
         return Self(
-            release: "3.1.0",
+            release: "3.1.1",
             title: "A fresh look. Smarter dictation.",
             subtitle: "Every screen is redesigned. Here’s what else is new.",
             officialSiteNotice: "**Help people find the real FluidVoice.** A site impersonating FluidVoice is appearing above us in search results, making it harder for people to find us. "
