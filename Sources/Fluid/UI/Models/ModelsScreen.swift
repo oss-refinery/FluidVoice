@@ -243,7 +243,7 @@ struct ModelsScreen: View {
         self.settings.selectedSpeechModel == .appleSpeech
     }
 
-    private var speechPlacement: Placement {
+    private var speechPlacement: ModelsCard.Placement {
         if self.settings.selectedSpeechModel == .customOpenAI { return .yourServer }
         return self.usesAppleServers ? .mayUseAppleServers : .onDevice
     }
