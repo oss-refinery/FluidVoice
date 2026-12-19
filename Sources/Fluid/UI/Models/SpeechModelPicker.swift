@@ -7,7 +7,9 @@ struct SpeechModelPickerContent {
     let languageID: String
 
     init(languageID: String, memoryBytes: UInt64?, availableModels: [SettingsStore.SpeechModel] = SettingsStore.SpeechModel.availableModels, activeModel: SettingsStore.SpeechModel? = nil) {
-        let models = availableModels.filter { $0 == activeModel || !VoiceEngineLanguageCatalog.languages(supportedBy: $0, availableModels: availableModels).isEmpty }
+        // The custom service detects its languages on the server, so it lists none here;
+        // it stays in the list anyway so its settings are reachable.
+        let models = availableModels.filter { $0 == activeModel || $0 == .customOpenAI || !VoiceEngineLanguageCatalog.languages(supportedBy: $0, availableModels: availableModels).isEmpty }
         let recommended = memoryBytes.flatMap {
             DashboardModelRecommendationPolicy.speechModel(memoryBytes: $0, language: languageID, available: models)
         }
@@ -152,6 +154,28 @@ struct SpeechModelPicker: View {
 
     @ViewBuilder
     private func detail(_ model: SettingsStore.SpeechModel) -> some View {
+        if model == .customOpenAI {
+            self.customServiceDetail(model)
+        } else {
+            self.standardDetail(model)
+        }
+    }
+
+    /// The custom service configures itself here: address, API key, model name, the live
+    /// preview toggle, and a connection test. Nothing is downloaded; the service detects
+    /// the language of each recording, so no language row appears.
+    @ViewBuilder
+    private func customServiceDetail(_ model: SettingsStore.SpeechModel) -> some View {
+        ModelPickerDetailHeader(
+            title: model.humanReadableName,
+            logo: .speech(model),
+            summary: model.cardDescription
+        )
+        CustomSpeechServiceSettingsForm(theme: self.theme)
+    }
+
+    @ViewBuilder
+    private func standardDetail(_ model: SettingsStore.SpeechModel) -> some View {
         let isRecommended = model == self.content?.recommended
         ModelPickerDetailHeader(
             title: model.humanReadableName,
@@ -230,6 +254,52 @@ struct SpeechModelPicker: View {
 
     @ViewBuilder
     private func footer(_ model: SettingsStore.SpeechModel) -> some View {
+        if model == .customOpenAI {
+            self.customServiceFooter(model)
+        } else {
+            self.standardFooter(model)
+        }
+    }
+
+    /// Saving the settings in the detail panel marks the service configured; the button
+    /// then activates it. There is nothing to download, so no download states appear.
+    @ViewBuilder
+    private func customServiceFooter(_ model: SettingsStore.SpeechModel) -> some View {
+        let active = model == self.settings.selectedSpeechModel
+        let configured = self.settings.customOpenAIASRIsConfigured
+        if active && configured && !self.viewModel.isPreparingSelectedModel && self.viewModel.asr.isAsrReady {
+            Spacer(minLength: 0)
+            Button("Done", action: self.close)
+                .fluidAction(.primary, size: .large)
+                .keyboardShortcut(.cancelAction)
+        } else {
+            if self.viewModel.areSpeechModelActionsBlocked {
+                Text("Another model is busy. Try again in a moment.")
+                    .fluidText(.label)
+                    .foregroundStyle(self.theme.look.secondaryText)
+                    .lineLimit(1)
+            } else if !configured {
+                Text("Enter the service address above and choose Save to continue.")
+                    .fluidText(.label)
+                    .foregroundStyle(self.theme.look.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+            Button("Cancel", action: self.close)
+                .fluidAction(size: .large)
+                .keyboardShortcut(.cancelAction)
+            Button("Use this model") {
+                self.viewModel.activateSpeechModel(model, language: .automatic)
+                self.close()
+            }
+            .fluidAction(.primary, size: .large)
+            .keyboardShortcut(.defaultAction)
+            .disabled(self.viewModel.areSpeechModelActionsBlocked || (!configured && !active))
+        }
+    }
+
+    @ViewBuilder
+    private func standardFooter(_ model: SettingsStore.SpeechModel) -> some View {
         let active = model == self.settings.selectedSpeechModel
         let installed = self.viewModel.isSpeechModelInstalled(model)
         let sameLanguage = self.language == VoiceEngineLanguageCatalog.binding(for: model, settings: self.settings)

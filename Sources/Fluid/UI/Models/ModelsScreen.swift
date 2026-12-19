@@ -206,7 +206,7 @@ struct ModelsScreen: View {
             symbol: .logo(.speech(self.settings.selectedSpeechModel)),
             title: "Speech model",
             detail: self.settings.selectedSpeechModel.humanReadableName,
-            placement: self.usesAppleServers ? .mayUseAppleServers : .onDevice,
+            placement: self.speechPlacement,
             status: self.speechStatus,
             actionTitle: "Change",
             info: self.speechInfo
@@ -237,13 +237,29 @@ struct ModelsScreen: View {
         }
     }
 
-    /// Apple's older speech engine may send audio to Apple; every other speech model runs here.
+    /// Apple's older speech engine may send audio to Apple; the custom service sends it to
+    /// the user's own server; every other speech model runs here.
     private var usesAppleServers: Bool {
         self.settings.selectedSpeechModel == .appleSpeech
     }
 
+    private var speechPlacement: Placement {
+        if self.settings.selectedSpeechModel == .customOpenAI { return .yourServer }
+        return self.usesAppleServers ? .mayUseAppleServers : .onDevice
+    }
+
     private var speechInfo: ModelsCardInfo {
-        ModelsCardInfo(
+        if self.settings.selectedSpeechModel == .customOpenAI {
+            return ModelsCardInfo(
+                topic: "speech model",
+                heading: "Writes down what you say",
+                lines: [
+                    "Hears you and types each word as you speak.",
+                    "Sends your audio to the OpenAI-compatible service you configure. Language is detected automatically.",
+                ]
+            )
+        }
+        return ModelsCardInfo(
             topic: "speech model",
             heading: "Writes down what you say",
             lines: [
@@ -390,11 +406,14 @@ private struct ModelsCard: View {
     enum Placement {
         case onDevice
         case mayUseAppleServers
+        /// The custom speech service: audio goes to the server the user configures.
+        case yourServer
 
         var text: String {
             switch self {
             case .onDevice: "On device"
             case .mayUseAppleServers: "May use Apple servers"
+            case .yourServer: "Your server"
             }
         }
     }

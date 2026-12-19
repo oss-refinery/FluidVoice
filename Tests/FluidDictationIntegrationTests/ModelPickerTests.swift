@@ -91,6 +91,36 @@ final class ModelPickerTests: XCTestCase {
         XCTAssertEqual(SpeechModelPickerContent(languageID: "en", memoryBytes: 8 * self.gib, availableModels: all).recommended, .fluidParakeetMini)
     }
 
+    /// The custom service detects its languages on the server, so it has no routes here;
+    /// the list must keep it anyway, or its settings are unreachable in the pop-up.
+    func testCustomServiceStaysInTheSpeechListEvenWithoutLanguageRoutes() {
+        let all = SettingsStore.SpeechModel.allCases
+        XCTAssertTrue(VoiceEngineLanguageCatalog.languages(supportedBy: .customOpenAI, availableModels: all).isEmpty, "The custom service lists no languages")
+        let english = SpeechModelPickerContent(languageID: "en", memoryBytes: 16 * self.gib, availableModels: all)
+        XCTAssertTrue(english.models.contains(.customOpenAI), "The custom service stays in the list")
+        let japanese = SpeechModelPickerContent(languageID: "ja", memoryBytes: 16 * self.gib, availableModels: all)
+        XCTAssertTrue(japanese.models.contains(.customOpenAI))
+        // An unavailable model stays out, and an active model is always listed.
+        let withoutCustom = SpeechModelPickerContent(languageID: "en", memoryBytes: nil, availableModels: all.filter { $0 != .customOpenAI })
+        XCTAssertFalse(withoutCustom.models.contains(.customOpenAI))
+        let active = SpeechModelPickerContent(languageID: "en", memoryBytes: nil, availableModels: all, activeModel: .customOpenAI)
+        XCTAssertTrue(active.models.contains(.customOpenAI))
+    }
+
+    /// Saving a service address marks the custom model configured; the picker's footer and
+    /// the models card both read that flag, and nothing else counts as its installation.
+    func testCustomServiceCountsAsInstalledOnlyWhenConfigured() {
+        let settings = SettingsStore.shared
+        let savedURL = settings.customOpenAIASRBaseURL
+        defer { settings.customOpenAIASRBaseURL = savedURL }
+        settings.customOpenAIASRBaseURL = nil
+        XCTAssertFalse(settings.customOpenAIASRIsConfigured)
+        settings.customOpenAIASRBaseURL = "https://api.example.com/v1"
+        XCTAssertTrue(settings.customOpenAIASRIsConfigured)
+        settings.customOpenAIASRBaseURL = "  "
+        XCTAssertFalse(settings.customOpenAIASRIsConfigured, "Blank addresses do not configure the service")
+    }
+
     func testLanguageMenuOffersOnlyChoicesTheSelectedModelCanApply() async {
         let old = await VoiceEngineLanguageCatalog.dictationChoices(for: .cohereTranscribeSixBit)
         XCTAssertEqual(Set(old), Set(SettingsStore.CohereLanguage.allCases.map(VoiceEngineLanguageRoute.LanguageBinding.cohere)))

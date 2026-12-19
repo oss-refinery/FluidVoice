@@ -2,9 +2,9 @@ import SwiftUI
 
 /// Configuration form for the custom OpenAI-compatible speech recognition service:
 /// service URL, API key (Keychain only), model name, streaming-preview toggle,
-/// and a connection test. Shown in speech recognition settings when that model
-/// is previewed or active.
-private struct CustomSpeechServiceSettingsForm: View {
+/// and a connection test. Shown in the speech model pop-up's detail panel when the
+/// custom model is selected, and in speech recognition settings.
+struct CustomSpeechServiceSettingsForm: View {
     @ObservedObject private var settings = SettingsStore.shared
     let theme: AppTheme
 
