@@ -2354,9 +2354,69 @@ extension DictationE2ETests {
             XCTAssertEqual(services.first?.name, "Custom Cleanup")
             XCTAssertFalse(viewModel.cleanupRunsThrough(providerID))
 
-            viewModel.routeDictationThroughProvider()
+            viewModel.routeDictationThroughProvider(providerID: providerID)
 
             XCTAssertEqual(settings.promptRoutingScope(for: .dictate), .allApps, "An empty app-only scope would silence every app")
+            XCTAssertTrue(viewModel.cleanupRunsThrough(providerID))
+            XCTAssertTrue(viewModel.isDictationPromptSelection(.default, for: .primary))
+            XCTAssertTrue(viewModel.isDictationPromptSelection(.default, for: .secondary))
+        }
+    }
+
+    func testChoosingACleanupServiceAppliesItWhenNoProviderWasSelected() {
+        self.withRestoredDefaults(
+            keys: [
+                self.selectedProviderIDKey,
+                self.selectedModelByProviderKey,
+                self.availableModelsByProviderKey,
+                self.verifiedProviderFingerprintsKey,
+                self.dictationPromptConfigurationsKey,
+                self.dictationPromptOffKey,
+                self.selectedDictationPromptIDKey,
+                self.appPromptBindingsKey,
+                self.dictationPromptRoutingScopeKey,
+                "PromptModeShortcutEnabled",
+                "PromptModeSelectedPromptID",
+                "SecondaryDictationPromptOff",
+            ]
+        ) {
+            // The reported state: a verified provider with models, but no selected
+            // provider, so the default route resolves to nothing and choosing it
+            // in the picker did not apply.
+            let settings = SettingsStore.shared
+            let providerID = "custom-cleanup-service"
+            let baseURL = "http://some-machine.local/v1"
+            settings.savedProviders = [
+                SettingsStore.SavedProvider(id: providerID, name: "Custom Cleanup", baseURL: baseURL, models: ["cleanup-model"]),
+            ]
+            settings.selectedProviderID = ""
+            settings.selectedModelByProvider = [:]
+            settings.verifiedProviderFingerprints = [
+                "custom:\(providerID)": DictationAIPostProcessingGate.providerFingerprint(baseURL: baseURL, apiKey: "") ?? "",
+            ]
+            settings.setDictationPromptSelection(.off, for: .primary)
+            settings.setDictationPromptSelection(.off, for: .secondary)
+
+            let viewModel = AIEnhancementSettingsViewModel(
+                settings: settings,
+                menuBarManager: MenuBarManager(),
+                promptTest: .shared
+            )
+            viewModel.loadSettings()
+            viewModel.updateConnectionStatus(.success, for: providerID)
+
+            XCTAssertFalse(DictationProviderRoute.isDictationDefaultAvailable(settings: settings), "Nothing applies while no provider is selected")
+            XCTAssertFalse(viewModel.cleanupRunsThrough(providerID))
+
+            viewModel.routeDictationThroughProvider(providerID: providerID)
+
+            XCTAssertEqual(settings.selectedProviderID, providerID, "Choosing the service selects its provider")
+            XCTAssertEqual(
+                settings.selectedModelByProvider["custom:\(providerID)"],
+                "cleanup-model",
+                "Choosing the service keeps a model selected for it"
+            )
+            XCTAssertTrue(DictationProviderRoute.isDictationDefaultAvailable(settings: settings))
             XCTAssertTrue(viewModel.cleanupRunsThrough(providerID))
             XCTAssertTrue(viewModel.isDictationPromptSelection(.default, for: .primary))
             XCTAssertTrue(viewModel.isDictationPromptSelection(.default, for: .secondary))

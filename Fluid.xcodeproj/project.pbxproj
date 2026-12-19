@@ -1277,7 +1277,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = "3.0.1";
+				MARKETING_VERSION = "3.1.0";
 				PRODUCT_BUNDLE_IDENTIFIER = com.FluidApp.fork.debug;
 				PRODUCT_MODULE_NAME = FluidVoice_Debug;
 				PRODUCT_NAME = "FluidVoiceMod Debug";
@@ -1333,7 +1333,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = "3.0.1";
+				MARKETING_VERSION = "3.1.0";
 				PRODUCT_BUNDLE_IDENTIFIER = com.FluidApp.fork;
 				PRODUCT_MODULE_NAME = FluidVoice_Debug;
 				PRODUCT_NAME = FluidVoiceMod;
