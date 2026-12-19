@@ -6,10 +6,10 @@ struct SpeechModelPickerContent {
     let recommended: SettingsStore.SpeechModel?
     let languageID: String
 
-    init(languageID: String, memoryBytes: UInt64?, availableModels: [SettingsStore.SpeechModel] = SettingsStore.SpeechModel.availableModels, activeModel: SettingsStore.SpeechModel? = nil) {
-        // The custom service detects its languages on the server, so it lists none here;
-        // it stays in the list anyway so its settings are reachable.
-        let models = availableModels.filter { $0 == activeModel || $0 == .customOpenAI || !VoiceEngineLanguageCatalog.languages(supportedBy: $0, availableModels: availableModels).isEmpty }
+    init(languageID: String, memoryBytes: UInt64?, availableModels: [SettingsStore.SpeechModel] = SettingsStore.SpeechModel.availableModels, activeModel: SettingsStore.SpeechModel? = nil, customConfigured: Bool = false) {
+        // The custom service enters the list only once it is configured (or is the active
+        // model); until then it is set up through the dialog outside the list.
+        let models = availableModels.filter { $0 == activeModel || ($0 == .customOpenAI && customConfigured) || !VoiceEngineLanguageCatalog.languages(supportedBy: $0, availableModels: availableModels).isEmpty }
         let recommended = memoryBytes.flatMap {
             DashboardModelRecommendationPolicy.speechModel(memoryBytes: $0, language: languageID, available: models)
         }
@@ -31,6 +31,10 @@ struct SpeechModelPicker: View {
     @State private var choices: [SettingsStore.SpeechModel: [VoiceEngineLanguageRoute.LanguageBinding]] = [:]
     @State private var removalTarget: SettingsStore.SpeechModel?
     @State private var sort = ModelPickerSort.suggested
+    @State private var showsCustomServiceConfiguration = false
+    /// Mirrors the custom service's configuration flag so its list row and footer refresh when
+    /// the configuration dialog saves.
+    @State private var customConfigured = SettingsStore.shared.customOpenAIASRIsConfigured
 
     init(viewModel: VoiceEngineSettingsViewModel, settings: SettingsStore, memoryBytes: UInt64?, close: @escaping () -> Void) {
         self.viewModel = viewModel
@@ -62,6 +66,30 @@ struct SpeechModelPicker: View {
         }
     }
 
+    /// The configuration entry below the list, shown while the custom service has no
+    /// settings yet. It sits outside the rows, so the provider filter never hides it.
+    @ViewBuilder
+    private var customServiceEntry: some View {
+        if !self.customConfigured {
+            ModelPickerListNote(text: "Not in the list yet — configure your own service to add it.")
+            Button {
+                self.showsCustomServiceConfiguration = true
+            } label: {
+                HStack(spacing: self.theme.metrics.spacing.sm + 2) {
+                    Image(systemName: "plus.circle")
+                    Text("Add custom service…")
+                        .fluidText(.rowTitle)
+                        .foregroundStyle(self.theme.look.text)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, self.theme.metrics.spacing.lg)
+                .padding(.vertical, self.theme.metrics.spacing.sm + 1)
+            }
+            .fluidSelectableRow(isSelected: false)
+            .accessibilityLabel("Add custom service")
+        }
+    }
+
     var body: some View {
         let rows = self.sort.apply(self.rows)
         let best = ModelPickerColumns.bestValues(rows)
@@ -82,6 +110,7 @@ struct SpeechModelPicker: View {
                     if let model = SettingsStore.SpeechModel(rawValue: row.id) { self.selectedModel = model }
                 }
             }
+            self.customServiceEntry
         } detail: {
             if rows.isEmpty, self.content != nil {
                 Text("No models match this provider.").fluidText(.body)
@@ -107,14 +136,39 @@ struct SpeechModelPicker: View {
         } message: { model in
             Text("This removes the files for \(model.humanReadableName) from this Mac.")
         }
-        .onAppear { self.viewModel.refreshCatalog() }
+        .fluidPopup(isPresented: self.$showsCustomServiceConfiguration) {
+            CustomServiceConfigurationPopup { self.showsCustomServiceConfiguration = false }
+        }
+        .onChange(of: self.settings.customOpenAIASRIsConfigured) { _, configured in
+            // Saving in the configuration dialog puts the service into the list right away.
+            guard configured, !self.customConfigured else { self.customConfigured = configured; return }
+            self.customConfigured = true
+            self.selectedModel = .customOpenAI
+            guard let current = self.content else { return }
+            self.content = SpeechModelPickerContent(
+                languageID: current.languageID,
+                memoryBytes: self.memoryBytes,
+                availableModels: SettingsStore.SpeechModel.availableModels.filter { $0 == .customOpenAI } + current.models.filter { $0 != .customOpenAI },
+                activeModel: self.settings.selectedSpeechModel,
+                customConfigured: true
+            )
+        }
+        .onAppear {
+            self.viewModel.refreshCatalog()
+            self.customConfigured = self.settings.customOpenAIASRIsConfigured
+        }
         .task(id: self.memoryBytes) {
             let active = self.settings.selectedSpeechModel
             let language = VoiceEngineLanguageCatalog.boundLanguageID(settings: self.settings) ?? self.settings.onboardingSelectedLanguageID
             let memory = self.memoryBytes
             _ = await VoiceEngineLanguageCatalog.loadLegacyAppleLocaleIDs()
             guard !Task.isCancelled else { return }
-            self.content = SpeechModelPickerContent(languageID: language, memoryBytes: memory, activeModel: active)
+            self.content = SpeechModelPickerContent(
+                languageID: language,
+                memoryBytes: memory,
+                activeModel: active,
+                customConfigured: self.customConfigured
+            )
         }
         .task(id: self.selectedModel) {
             let model = self.selectedModel
@@ -261,13 +315,13 @@ struct SpeechModelPicker: View {
         }
     }
 
-    /// Saving the settings in the detail panel marks the service configured; the button
-    /// then activates it. There is nothing to download, so no download states appear.
+    /// The service is configured before it reaches the list (through the configuration
+    /// dialog), so the footer only activates it or closes. There is nothing to download,
+    /// so no download states appear.
     @ViewBuilder
     private func customServiceFooter(_ model: SettingsStore.SpeechModel) -> some View {
         let active = model == self.settings.selectedSpeechModel
-        let configured = self.settings.customOpenAIASRIsConfigured
-        if active && configured && !self.viewModel.isPreparingSelectedModel && self.viewModel.asr.isAsrReady {
+        if active && !self.viewModel.isPreparingSelectedModel && self.viewModel.asr.isAsrReady {
             Spacer(minLength: 0)
             Button("Done", action: self.close)
                 .fluidAction(.primary, size: .large)
@@ -278,11 +332,6 @@ struct SpeechModelPicker: View {
                     .fluidText(.label)
                     .foregroundStyle(self.theme.look.secondaryText)
                     .lineLimit(1)
-            } else if !configured {
-                Text("Enter the service address above and choose Save to continue.")
-                    .fluidText(.label)
-                    .foregroundStyle(self.theme.look.secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
             Button("Cancel", action: self.close)
@@ -294,7 +343,7 @@ struct SpeechModelPicker: View {
             }
             .fluidAction(.primary, size: .large)
             .keyboardShortcut(.defaultAction)
-            .disabled(self.viewModel.areSpeechModelActionsBlocked || (!configured && !active))
+            .disabled(self.viewModel.areSpeechModelActionsBlocked)
         }
     }
 

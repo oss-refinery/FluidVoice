@@ -91,15 +91,18 @@ final class ModelPickerTests: XCTestCase {
         XCTAssertEqual(SpeechModelPickerContent(languageID: "en", memoryBytes: 8 * self.gib, availableModels: all).recommended, .fluidParakeetMini)
     }
 
-    /// The custom service detects its languages on the server, so it has no routes here;
-    /// the list must keep it anyway, or its settings are unreachable in the pop-up.
-    func testCustomServiceStaysInTheSpeechListEvenWithoutLanguageRoutes() {
+    /// The custom service detects its languages on the server and stays out of the list
+    /// until it is configured; the list entry then appears, and an active one is always listed.
+    func testCustomServiceEntersTheListOnlyWhenConfiguredOrActive() {
         let all = SettingsStore.SpeechModel.allCases
         XCTAssertTrue(VoiceEngineLanguageCatalog.languages(supportedBy: .customOpenAI, availableModels: all).isEmpty, "The custom service lists no languages")
         let english = SpeechModelPickerContent(languageID: "en", memoryBytes: 16 * self.gib, availableModels: all)
-        XCTAssertTrue(english.models.contains(.customOpenAI), "The custom service stays in the list")
+        XCTAssertFalse(english.models.contains(.customOpenAI), "Unconfigured, the custom service stays out of the list")
         let japanese = SpeechModelPickerContent(languageID: "ja", memoryBytes: 16 * self.gib, availableModels: all)
-        XCTAssertTrue(japanese.models.contains(.customOpenAI))
+        XCTAssertFalse(japanese.models.contains(.customOpenAI))
+        // Saving the configuration puts it into the list.
+        let configured = SpeechModelPickerContent(languageID: "en", memoryBytes: 16 * self.gib, availableModels: all, customConfigured: true)
+        XCTAssertTrue(configured.models.contains(.customOpenAI), "Configured, the custom service joins the list")
         // An unavailable model stays out, and an active model is always listed.
         let withoutCustom = SpeechModelPickerContent(languageID: "en", memoryBytes: nil, availableModels: all.filter { $0 != .customOpenAI })
         XCTAssertFalse(withoutCustom.models.contains(.customOpenAI))
