@@ -18,6 +18,9 @@
 #   FLUIDVOICE_INSTALL_DIR      install destination (default: ~/Applications)
 #   FLUIDVOICE_DERIVED_DATA_PATH  build output directory (default: ./DerivedData)
 #   BUILD_PROFILE                passed on to build.sh (public, unsigned, ...)
+#
+# When BUILD_PROFILE is unset and no Apple Development signing identity
+# exists, the build falls back to an unsigned build automatically.
 
 set -euo pipefail
 
@@ -30,7 +33,7 @@ DEFAULT_APP_PATH="${DERIVED_DATA_PATH}/Build/Products/Debug/FluidVoiceMod Debug.
 ORIGINAL_BUNDLE_IDS=("com.FluidApp.app" "com.FluidApp.app.debug")
 
 usage() {
-    sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 fail() {
@@ -142,6 +145,24 @@ uninstall_app() {
     printf 'Your settings in ~/Library were kept; remove them yourself if you want a clean uninstall.\n'
 }
 
+has_signing_identity() {
+    security find-identity -v -p codesigning 2>/dev/null | grep -q '"Apple Development:'
+}
+
+build_app() {
+    if [ -n "${BUILD_PROFILE:-}" ]; then
+        "${PROJECT_DIR}/build.sh" "${BUILD_PROFILE}"
+        return $?
+    fi
+    if has_signing_identity; then
+        "${PROJECT_DIR}/build.sh"
+        return $?
+    fi
+    printf 'No Apple Development signing identity was found; building unsigned.\n' >&2
+    printf 'Accessibility, Screen Recording, and microphone permissions may need to be granted again after rebuilding.\n' >&2
+    "${PROJECT_DIR}/build.sh" unsigned
+}
+
 resolve_source_app() {
     local skip_build="${1:-0}"
     if [ "${skip_build}" = "1" ]; then
@@ -154,7 +175,7 @@ resolve_source_app() {
     if [ ! -x "${PROJECT_DIR}/build.sh" ]; then
         fail "build.sh is missing, so the app cannot be built here. Pass --app <path> to install an existing bundle." 2
     fi
-    "${PROJECT_DIR}/build.sh"
+    build_app
     if [ ! -d "${DEFAULT_APP_PATH}" ]; then
         fail "The build finished but the app is missing: ${DEFAULT_APP_PATH}" 2
     fi
