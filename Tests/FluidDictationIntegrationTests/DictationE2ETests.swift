@@ -2396,6 +2396,7 @@ extension DictationE2ETests {
             ]
             settings.setDictationPromptSelection(.off, for: .primary)
             settings.setDictationPromptSelection(.off, for: .secondary)
+            settings.promptModeShortcutEnabled = true
 
             let viewModel = AIEnhancementSettingsViewModel(
                 settings: settings,
