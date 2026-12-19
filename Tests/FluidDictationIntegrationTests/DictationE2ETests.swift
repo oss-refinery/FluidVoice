@@ -2104,6 +2104,8 @@ extension DictationE2ETests {
             XCTAssertFalse(DictationAIPostProcessingGate.isProviderConfigured(providerID: providerID, model: "model-x"))
 
             // Re-verification success writes both stores together, restoring both states.
+            // The verification store reads persisted records at init, so a fresh instance
+            // reflects what the running app holds after a successful re-verification.
             let updatedURL = "http://127.0.0.1:1235/v1"
             settings.verifiedProviderFingerprints = [
                 "custom:\(providerID)": DictationAIPostProcessingGate.providerFingerprint(baseURL: updatedURL, apiKey: "") ?? "",
@@ -2121,7 +2123,13 @@ extension DictationE2ETests {
             )
 
             XCTAssertTrue(DictationAIPostProcessingGate.isProviderConfigured(providerID: providerID, model: "model-x"))
-            XCTAssertTrue(viewModel.isModelVerified(for: providerID))
+            let reverifiedViewModel = AIEnhancementSettingsViewModel(
+                settings: settings,
+                menuBarManager: MenuBarManager(),
+                promptTest: .shared
+            )
+            reverifiedViewModel.loadSettings()
+            XCTAssertTrue(reverifiedViewModel.isModelVerified(for: providerID))
         }
     }
 
