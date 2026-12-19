@@ -2242,6 +2242,127 @@ extension DictationE2ETests {
         }
     }
 
+    func testCleanupServicesListVerifiedProvidersWithModelsAndPutTheSelectedOneFirst() {
+        self.withRestoredDefaults(keys: [self.savedProvidersKey]) {
+            let settings = SettingsStore.shared
+            settings.savedProviders = [
+                SettingsStore.SavedProvider(id: "beta-service", name: "Beta Service", baseURL: "http://127.0.0.1:1240/v1", models: ["beta-model"]),
+                SettingsStore.SavedProvider(id: "alpha-service", name: "Alpha Service", baseURL: "http://127.0.0.1:1239/v1", models: ["alpha-model"]),
+                SettingsStore.SavedProvider(id: "empty-service", name: "Empty Service", baseURL: "http://127.0.0.1:1241/v1", models: []),
+            ]
+        }
+
+        let services = DictationProviderRoute.cleanupServices(
+            settings: SettingsStore.shared,
+            verifiedProviderIDs: ["beta-service", "alpha-service", "empty-service"],
+            selectedProviderID: "beta-service",
+            displayName: { id in
+                SettingsStore.shared.savedProviders.first(where: { $0.id == id })?.name ?? id
+            },
+            models: { id in
+                SettingsStore.shared.savedProviders.first(where: { $0.id == id })?.models ?? []
+            }
+        )
+
+        XCTAssertEqual(
+            services.map(\.providerID),
+            ["beta-service", "alpha-service"],
+            "The selected provider comes first; the one with no models is dropped"
+        )
+        XCTAssertEqual(services.first?.name, "Beta Service")
+        XCTAssertEqual(services.last?.models, ["alpha-model"])
+    }
+
+    func testDefaultCleanupRunsThroughTheVerifiedCustomProviderWithoutFluidIntelligence() {
+        self.withRestoredDefaults(
+            keys: [
+                self.selectedProviderIDKey,
+                self.selectedModelByProviderKey,
+                self.availableModelsByProviderKey,
+                self.verifiedProviderFingerprintsKey,
+                self.dictationPromptConfigurationsKey,
+                self.dictationPromptOffKey,
+                self.selectedDictationPromptIDKey,
+            ]
+        ) {
+            let settings = SettingsStore.shared
+            let providerID = "custom-cleanup-service"
+            let baseURL = "http://127.0.0.1:1242/v1"
+            settings.savedProviders = [
+                SettingsStore.SavedProvider(id: providerID, name: "Custom Cleanup", baseURL: baseURL, models: ["cleanup-model"]),
+            ]
+            settings.selectedProviderID = providerID
+            settings.selectedModelByProvider = ["custom:\(providerID)": "cleanup-model"]
+            settings.verifiedProviderFingerprints = [
+                "custom:\(providerID)": DictationAIPostProcessingGate.providerFingerprint(baseURL: baseURL, apiKey: "") ?? "",
+            ]
+            settings.setDictationPromptSelection(.default, for: .primary)
+            settings.setDictationPromptSelection(.default, for: .secondary)
+
+            XCTAssertTrue(DictationProviderRoute.cleanupRunsThrough(settings: settings, providerID: providerID, selection: .default))
+            XCTAssertFalse(DictationProviderRoute.cleanupRunsThrough(settings: settings, providerID: "another-service", selection: .default))
+            XCTAssertTrue(DictationAIPostProcessingGate.isConfigured(for: .primary))
+
+            // Removing the stored fingerprint un-verifies the route, so cleanup stops.
+            settings.verifiedProviderFingerprints = [:]
+            XCTAssertFalse(DictationProviderRoute.cleanupRunsThrough(settings: settings, providerID: providerID, selection: .default))
+        }
+    }
+
+    func testRoutingEveryShortcutThroughTheProviderWidensAnEmptyAppScope() {
+        self.withRestoredDefaults(
+            keys: [
+                self.selectedProviderIDKey,
+                self.selectedModelByProviderKey,
+                self.availableModelsByProviderKey,
+                self.verifiedProviderFingerprintsKey,
+                self.dictationPromptConfigurationsKey,
+                self.dictationPromptOffKey,
+                self.selectedDictationPromptIDKey,
+                self.appPromptBindingsKey,
+                self.dictationPromptRoutingScopeKey,
+                "PromptModeShortcutEnabled",
+                "PromptModeSelectedPromptID",
+                "SecondaryDictationPromptOff",
+            ]
+        ) {
+            let settings = SettingsStore.shared
+            let providerID = "custom-cleanup-service"
+            let baseURL = "http://127.0.0.1:1243/v1"
+            settings.savedProviders = [
+                SettingsStore.SavedProvider(id: providerID, name: "Custom Cleanup", baseURL: baseURL, models: ["cleanup-model"]),
+            ]
+            settings.selectedProviderID = providerID
+            settings.selectedModelByProvider = ["custom:\(providerID)": "cleanup-model"]
+            settings.verifiedProviderFingerprints = [
+                "custom:\(providerID)": DictationAIPostProcessingGate.providerFingerprint(baseURL: baseURL, apiKey: "") ?? "",
+            ]
+            settings.dictationPromptRoutingScope = .selectedAppsOnly
+            settings.setDictationPromptSelection(.off, for: .primary)
+            settings.setDictationPromptSelection(.off, for: .secondary)
+
+            let viewModel = AIEnhancementSettingsViewModel(
+                settings: settings,
+                menuBarManager: MenuBarManager(),
+                promptTest: .shared
+            )
+            viewModel.loadSettings()
+            viewModel.updateConnectionStatus(.success, for: providerID)
+
+            let services = viewModel.cleanupServices()
+            XCTAssertEqual(services.map(\.providerID), [providerID])
+            XCTAssertEqual(services.first?.name, "Custom Cleanup")
+            XCTAssertFalse(viewModel.cleanupRunsThrough(providerID))
+
+            viewModel.routeDictationThroughProvider()
+
+            XCTAssertEqual(settings.promptRoutingScope(for: .dictate), .allApps, "An empty app-only scope would silence every app")
+            XCTAssertTrue(viewModel.cleanupRunsThrough(providerID))
+            XCTAssertTrue(viewModel.isDictationPromptSelection(.default, for: .primary))
+            XCTAssertTrue(viewModel.isDictationPromptSelection(.default, for: .secondary))
+        }
+    }
+
     func testExternalCleanupDoesNotInheritFluidIntelligenceProvider() {
         XCTAssertEqual(
             DictationProviderRoute.externalFallbackProviderID(
