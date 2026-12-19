@@ -6,11 +6,13 @@ struct ModelsScreen: View {
     private enum Picker: Identifiable {
         case speech
         case cleanup(CleanupModelPickerContent, managing: Bool)
+        case cleanupServices
 
         var id: String {
             switch self {
             case .speech: "speech"
             case .cleanup: "cleanup"
+            case .cleanupServices: "cleanupServices"
             }
         }
     }
@@ -60,6 +62,12 @@ struct ModelsScreen: View {
         PrivateAIProviderFeature.shared.isAvailable
     }
 
+    /// Cleanup through a verified provider the user configured, for builds without Fluid Intelligence.
+    private var cleanupServices: [DictationProviderRoute.CleanupService] {
+        guard !self.isCleanupAvailable else { return [] }
+        return self.enhancement.cleanupServices()
+    }
+
     var body: some View {
         Group {
             switch self.section {
@@ -90,7 +98,7 @@ struct ModelsScreen: View {
             }
         }
         .fluidCanvas()
-        .fluidPageActions(enabled: self.section == .overview && self.isCleanupAvailable) {
+        .fluidPageActions(enabled: self.section == .overview && (self.isCleanupAvailable || !self.cleanupServices.isEmpty)) {
             Button("Manage") { self.openCleanupPicker(managing: true) }
                 .help("Manage cleanup models")
                 .accessibilityLabel("Manage cleanup models")
@@ -135,6 +143,12 @@ struct ModelsScreen: View {
                 ) {
                     self.enhancementContent(.cleanupManagement)
                 }
+            case .cleanupServices:
+                CleanupServicePicker(
+                    viewModel: self.enhancement,
+                    openProviderPages: { self.section = .cloudProviders },
+                    close: { self.openPicker = nil }
+                )
             }
         }
     }
@@ -225,16 +239,50 @@ struct ModelsScreen: View {
                 info: Self.cleanupInfo,
                 onActivate: { self.openCleanupPicker() }
             )
+        } else if let service = self.activeCleanupService {
+            // The provider cleanup runs through today; the status says when it does not.
+            ModelsCard(
+                symbol: .logo(.cleanup),
+                title: "Cleanup model",
+                detail: service.name,
+                placement: .yourServer,
+                status: self.customCleanupStatus(service.providerID),
+                actionTitle: "Change",
+                info: Self.customCleanupInfo,
+                onActivate: { self.openCleanupPicker() }
+            )
+        } else if !self.cleanupServices.isEmpty {
+            // Verified providers exist but none runs cleanup yet; the picker activates one.
+            ModelsCard(
+                symbol: .logo(.cleanup),
+                title: "Cleanup model",
+                detail: "Not set up yet",
+                status: "Choose a verified provider to clean up dictation.",
+                actionTitle: "Choose",
+                info: Self.customCleanupInfo,
+                onActivate: { self.openCleanupPicker() }
+            )
         } else {
             ModelsCard(
                 symbol: .logo(.cleanup),
                 title: "Cleanup model",
-                detail: "Not in this build",
-                status: "Fluid Intelligence isn’t included here.",
-                actionTitle: nil,
-                info: Self.cleanupInfo
-            ) {}
+                detail: "No verified provider yet",
+                status: "Add and verify a cloud provider to clean up here.",
+                actionTitle: "Choose",
+                info: Self.customCleanupInfo,
+                onActivate: { self.openCleanupPicker() }
+            )
         }
+    }
+
+    /// The verified provider cleanup runs through today, if any.
+    private var activeCleanupService: DictationProviderRoute.CleanupService? {
+        self.cleanupServices.first { self.enhancement.cleanupRunsThrough($0.providerID) }
+    }
+
+    /// Only states that differ from "working normally" for a provider cleanup.
+    private func customCleanupStatus(_ providerID: String) -> String? {
+        self.enhancement.cleanupRunsThrough(providerID) ? nil : "Off for dictation"
     }
 
     /// Apple's older speech engine may send audio to Apple; the custom service sends it to
@@ -279,6 +327,19 @@ struct ModelsScreen: View {
             result: "Send it Wednesday."
         ),
         lines: ["Fluid Intelligence, our own models made for dictation. Private, on your Mac."]
+    )
+
+    private static let customCleanupInfo = ModelsCardInfo(
+        topic: "cleanup model",
+        heading: "Turns speech into clean writing",
+        example: ModelsCardInfo.Example(
+            said: "um so send it tuesday, no, make that wednesday",
+            result: "Send it Wednesday."
+        ),
+        lines: [
+            "A verified cloud provider cleans up your dictation. Your text is sent to that provider's server.",
+            "Change it to pick a different provider or add one.",
+        ]
     )
 
     private var settingsCards: some View {
@@ -370,6 +431,11 @@ struct ModelsScreen: View {
     }
 
     private func openCleanupPicker(managing: Bool = false) {
+        guard self.isCleanupAvailable else {
+            // Without Fluid Intelligence the choice is the provider's service.
+            self.openPicker = .cleanupServices
+            return
+        }
         let languageID = VoiceEngineLanguageCatalog.preferredLanguageID(settings: self.settings)
         let content = CleanupModelPickerContent(
             languageID: languageID,

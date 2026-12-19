@@ -2105,7 +2105,7 @@ final class AIEnhancementSettingsViewModel: ObservableObject {
         self.refreshPromptSelectionState()
     }
 
-    private func refreshPromptSelectionState() {
+    func refreshPromptSelectionState() {
         self.selectedDictationPromptID = self.settings.selectedDictationPromptID
         self.selectedEditPromptID = self.settings.selectedEditPromptID
         self.isDictationPromptOff = self.settings.isDictationPromptOff

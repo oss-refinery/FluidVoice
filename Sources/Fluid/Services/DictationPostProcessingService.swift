@@ -140,6 +140,69 @@ struct DictationProviderRoute: Equatable {
         )
     }
 
+    /// One provider whose saved models can clean up dictation. Pure, so the models
+    /// screen and tests read the same answer without touching the UI.
+    struct CleanupService: Equatable {
+        let providerID: String
+        let name: String
+        let models: [String]
+    }
+
+    /// A verified provider that can run cleanup for dictation, or nil when none is ready.
+    /// The verified provider of the user's choice comes first, so the default cleanup
+    /// route and the named service never disagree.
+    static func cleanupServices(
+        settings: SettingsStore,
+        verifiedProviderIDs: [String],
+        selectedProviderID: String,
+        displayName: (String) -> String,
+        models: (String) -> [String]
+    ) -> [CleanupService] {
+        let trimmedSelected = selectedProviderID.trimmingCharacters(in: .whitespacesAndNewlines)
+        let sorted = verifiedProviderIDs.sorted {
+            switch ($0 == trimmedSelected, $1 == trimmedSelected) {
+            case let (first, second) where first && !second: true
+            case let (first, second) where !first && second: false
+            default: $0.localizedStandardCompare($1) == .orderedAscending
+            }
+        }
+        return sorted.compactMap { providerID in
+            let providerModels = models(providerID).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+            guard !providerModels.isEmpty else { return nil }
+            return CleanupService(
+                providerID: providerID,
+                name: displayName(providerID),
+                models: Array(providerModels)
+            )
+        }
+    }
+
+    /// Whether a shortcut's cleanup runs through the provider today: its resolved
+    /// selection routes there and the gate accepts the route. Without a per-shortcut
+    /// configuration that is exactly the default route, which `isDictationDefaultAvailable`
+    /// already answers for every provider with a model.
+    static func cleanupRunsThrough(
+        settings: SettingsStore,
+        providerID: String,
+        selection: SettingsStore.DictationPromptSelection,
+        appBundleID: String? = nil
+    ) -> Bool {
+        let trimmed = providerID.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return false }
+        if selection == .default {
+            return self.isDictationDefaultAvailable(settings: settings, appBundleID: appBundleID)
+                && DictationDefaultProvider.providerID(
+                    selection: selection,
+                    configuration: settings.dictationPromptConfiguration(for: selection),
+                    selectedProviderID: settings.selectedProviderID,
+                    privateProviderID: PrivateAIProviderFeature.shared.providerID
+                ) == trimmed
+        }
+        let route = self.resolve(settings: settings, selection: selection, appBundleID: appBundleID, verifiedPrivateModelID: nil)
+        guard route.providerID == trimmed else { return false }
+        return DictationAIPostProcessingGate.isProviderConfigured(route: route, settings: settings)
+    }
+
     /// Where `.default` would route for dictation, regardless of what is selected now.
     /// Mirrors the `.default` branch of `resolve` so the picker can drop an option that
     /// would otherwise render as "Default · Unavailable".
