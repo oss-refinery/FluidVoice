@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// Opens the custom service configuration as its own dialog, outside the model list.
-/// The dialog carries the shared pop-up style; the configuration form itself is
-/// `CustomSpeechServiceSettingsForm`.
+/// Opens the custom service configuration as its own pop-up, outside the model list.
+/// It carries the shared pop-up style (`FluidPopupFrame` sizes it from the window); the
+/// configuration form itself is `CustomSpeechServiceSettingsForm`.
 struct CustomServiceConfigurationPopup: View {
     @Environment(\.theme) private var theme
     let close: () -> Void
