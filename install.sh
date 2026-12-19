@@ -149,12 +149,20 @@ has_signing_identity() {
     security find-identity -v -p codesigning 2>/dev/null | grep -q '"Apple Development:'
 }
 
+# The stable self-signed identity build.sh falls back to when no valid Apple
+# Development certificate exists; keeping its grants across rebuilds is the
+# point, so its presence also selects the signed build path.
+has_stable_signing_identity() {
+    local name="${FLUIDVOICE_STABLE_SIGNING_IDENTITY:-FluidVoiceMod Debug}"
+    security find-identity -v -p codesigning 2>/dev/null | grep -q "\"${name}\""
+}
+
 build_app() {
     if [ -n "${BUILD_PROFILE:-}" ]; then
         "${PROJECT_DIR}/build.sh" "${BUILD_PROFILE}"
         return $?
     fi
-    if has_signing_identity; then
+    if has_signing_identity || has_stable_signing_identity; then
         "${PROJECT_DIR}/build.sh"
         return $?
     fi

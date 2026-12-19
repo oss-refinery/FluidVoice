@@ -39,6 +39,26 @@ resolve_development_identity_hash() {
         | awk 'NR == 1 { print; exit }'
 }
 
+# The stable self-signed identity used when no valid Apple Development
+# certificate exists. TCC permissions (Accessibility, Microphone) are keyed by
+# the signing identity, so a fixed identity keeps grants across rebuilds while
+# an ad-hoc signature drifts on every build.
+STABLE_SIGNING_IDENTITY_NAME="${FLUIDVOICE_STABLE_SIGNING_IDENTITY:-FluidVoiceMod Debug}"
+
+resolve_stable_identity_hash() {
+    security find-identity -v -p codesigning 2>/dev/null \
+        | sed -n "s/.* \([[:xdigit:]]\{40\}\) \"${STABLE_SIGNING_IDENTITY_NAME}\".*$/\1/p" \
+        | awk 'NR == 1 { print; exit }'
+}
+
+trust_stable_identity() {
+    local cert_name="$1"
+    security find-identity -p codesigning 2>/dev/null | grep -q "\"${cert_name}\" (CSSMERR_TP_NOT_TRUSTED)" || return 0
+    security find-certificate -c "${cert_name}" -p > /tmp/fv-stable-cert.pem 2>/dev/null || return 0
+    security add-trusted-cert -p codeSign -k "${HOME}/Library/Keychains/login.keychain-db" /tmp/fv-stable-cert.pem 2>/dev/null || true
+    rm -f /tmp/fv-stable-cert.pem
+}
+
 replace_with_symlink() {
     local path="$1"
     local target="$2"
@@ -88,6 +108,17 @@ run_public_build() {
 
     signing_identity_hash="$(resolve_development_identity_hash)"
     development_team="$(resolve_development_team)"
+    local stable_signing=false
+    if [ -z "${development_team}" ]; then
+        trust_stable_identity "${STABLE_SIGNING_IDENTITY_NAME}"
+        local stable_identity_hash
+        stable_identity_hash="$(resolve_stable_identity_hash)"
+        if [ -n "${stable_identity_hash}" ]; then
+            stable_signing=true
+            signing_identity_hash="${stable_identity_hash}"
+            development_team="local"
+        fi
+    fi
     if [ -z "${development_team}" ]; then
         if [ -n "${FLUIDVOICE_DEVELOPMENT_TEAM:-}" ]; then
             printf >&2 'FLUIDVOICE_DEVELOPMENT_TEAM is set to %s, but no Apple Development signing identity was found.\n\n' \
@@ -98,7 +129,7 @@ run_public_build() {
             printf >&2 'No Apple Development signing identity was found.\n\n'
         fi
 
-        cat >&2 <<'EOF'
+        cat >&2 <<EOF
 For stable Accessibility permission across rebuilds, add any Apple Account in:
   Xcode > Settings > Accounts
 
@@ -106,6 +137,11 @@ Then open Manage Certificates and create an Apple Development certificate.
 
 A free Personal Team is sufficient for local development. If you have multiple
 teams, set FLUIDVOICE_DEVELOPMENT_TEAM to the desired 10-character Team ID.
+
+Alternatively, a trusted self-signed codesigning identity named
+"${STABLE_SIGNING_IDENTITY_NAME}" in the login keychain is used automatically
+when no Apple Development certificate exists (set
+FLUIDVOICE_STABLE_SIGNING_IDENTITY to change the name).
 
 To build without signing instead, run:
   ./build.sh unsigned
@@ -120,9 +156,16 @@ EOF
         exit 1
     fi
 
-    echo "Running signed public FluidVoice build..."
-    echo "Build product: ${DERIVED_DATA_PATH}/Build/Products/Debug/FluidVoiceMod Debug.app"
-    xcodebuild "${build_args[@]}" DEVELOPMENT_TEAM="${development_team}"
+    if [ "${stable_signing}" = "true" ]; then
+        echo "Running signed public FluidVoice build with the stable self-signed identity..."
+        echo "Build product: ${DERIVED_DATA_PATH}/Build/Products/Debug/FluidVoiceMod Debug.app"
+        xcodebuild "${build_args[@]}" CODE_SIGN_IDENTITY="-" CODE_SIGN_STYLE=Manual \
+            CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=YES
+    else
+        echo "Running signed public FluidVoice build..."
+        echo "Build product: ${DERIVED_DATA_PATH}/Build/Products/Debug/FluidVoiceMod Debug.app"
+        xcodebuild "${build_args[@]}" DEVELOPMENT_TEAM="${development_team}"
+    fi
 
     app_path="${DERIVED_DATA_PATH}/Build/Products/Debug/FluidVoiceMod Debug.app"
     ctranscribe_framework="${app_path}/Contents/Frameworks/CTranscribe.framework"
