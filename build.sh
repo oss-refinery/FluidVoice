@@ -251,7 +251,13 @@ EOF
     fi
 
     echo "Verifying the signed app..."
-    codesign --verify --deep --strict "${app_path}"
+    # The deep verification can fail right after re-signing with no error
+    # output even though the app is valid; retry once before failing.
+    if ! codesign --verify --deep --strict "${app_path}"; then
+        echo "Verification failed right after signing; retrying once..." >&2
+        sleep 1
+        codesign --verify --deep --strict "${app_path}"
+    fi
 }
 
 case "${PROFILE}" in
