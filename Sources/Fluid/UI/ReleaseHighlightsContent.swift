@@ -57,7 +57,7 @@ struct ReleaseHighlightsContent {
             destination: .meetings
         )
         return Self(
-            release: "3.1.1",
+            release: "3.1.2",
             title: "From your voice to your app, faster",
             subtitle: "Pasting is more reliable in browsers and desktop apps.",
             features: [dictation, cohere, fluidMeet]
