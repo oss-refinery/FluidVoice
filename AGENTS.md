@@ -1,4 +1,4 @@
-## Tasks: Allomos (v49)
+## Tasks: Allomos (v51)
 
 If `alm` is not available on this computer, ignore this section: go on with the rest of this
 file and what the person asks, and do not stop over it, edit the taskbag files by hand, or
@@ -47,7 +47,9 @@ the project notes (below).
   (`origin` in Git), verify nothing is unpushed (in Git: `git status -sb` shows no "ahead"), and
   never push to any other remote. End every code commit message with a line naming the agent (for
   example `Co-Authored-By: Claude …` or `Agent: codex/<session-name>`). Merge from the main
-  checkout; once merged, remove your worktree and the merged branch.
+  checkout; once merged, remove your worktree and the merged local branch. Nothing asks you to
+  delete the working branch on `origin`: its commits are in the base already and leaving it has
+  no side effect; the approver deletes it when they want.
 - Run version control operations tidily, one command at a time (in Git: `add`, `commit`, `switch`,
   `merge`, `push`, `status`, `worktree remove`, `branch -d` each on its own — never chained with
   `&&`, `;`, `||` or pipes). Keep remote sharing (`push`) separate from local steps; inside a
@@ -228,12 +230,21 @@ Shared rules: every AI agent on this project follows one set of shared rules, in
 
 Project notes: the taskbag's `project-notes.md` holds what every session must know whatever its
 task: what is running, pitfalls, where credentials live (never their values). Read it at the
-start (`alm next` shows its Running and Pitfalls). Unlike the other taskbag files, you edit it
-directly, and you keep it true while you work: update it when you start
-or stop a server or process, create or change a hosted resource or a remote repository, learn a
-pitfall that would change what the next session does, or a credential moves. Change lines in
-place and remove lines that are no longer true; then save and share that file with your version
-control tool yourself.
+start (`alm next` shows its Running and Pitfalls). It is a current-state snapshot, never a dated
+log: one line per service or resource, kept as the state now; history lives in Git and the task
+records, not here. Unlike the other taskbag files, you edit it directly, and you keep it true
+while you work: update it when you start or stop a server or process, create or change a hosted
+resource or a remote repository, learn a pitfall that would change what the next session does, or
+a credential moves. A change that only edits how a running service is built — nothing in the
+running list, its ports, configuration or rollback path changed, and no new pitfall — needs no
+note change, or only its own line updated in place. Change lines in place and remove lines that
+are no longer true; then save and share that file with your version control tool yourself.
+Touching the file carries a trimming check with it: every time you edit it, look over the whole
+file and merge it back into current state by service or topic — drop dated entries and
+duplicated detail history already keeps (Git and the tasks), and keep every still-valid Running
+line, Pitfall, credential location and live backup or rollback path. When nothing is dated or
+duplicated, the check finds nothing and the edit stands as you made it. (`alm next` also says so
+as a fact if the file has grown past 5000 lines; that is a safety net, not the check.)
 Credentials: never print or commit credentials, tokens, cookies or local environment files (keep
 `.env*` ignored). Personal details are kept out like credentials: never write a person's or an
 account's email address, account or user name, phone number, home address or local network address
