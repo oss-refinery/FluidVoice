@@ -841,29 +841,6 @@ final class GlobalHotkeyManager: NSObject, ObservableObject {
         return runLoop
     }
 
-    nonisolated static func mouseObserverEventMask() -> CGEventMask {
-        (CGEventMask(1) << CGEventType.leftMouseDown.rawValue)
-            | (CGEventMask(1) << CGEventType.rightMouseDown.rawValue)
-            | (CGEventMask(1) << CGEventType.otherMouseDown.rawValue)
-    }
-
-    nonisolated static func mouseShortcutEventMask(mouseButtons: Set<Int>) -> CGEventMask {
-        var mask: CGEventMask = 0
-        if mouseButtons.contains(0) {
-            mask |= (CGEventMask(1) << CGEventType.leftMouseDown.rawValue)
-                | (CGEventMask(1) << CGEventType.leftMouseUp.rawValue)
-        }
-        if mouseButtons.contains(1) {
-            mask |= (CGEventMask(1) << CGEventType.rightMouseDown.rawValue)
-                | (CGEventMask(1) << CGEventType.rightMouseUp.rawValue)
-        }
-        if mouseButtons.contains(where: { $0 >= 2 }) {
-            mask |= (CGEventMask(1) << CGEventType.otherMouseDown.rawValue)
-                | (CGEventMask(1) << CGEventType.otherMouseUp.rawValue)
-        }
-        return mask
-    }
-
     struct ActiveShortcutSummaryInput {
         let primary: [HotkeyShortcut]
         let promptAssignments: [(key: String, shortcut: HotkeyShortcut)]
@@ -958,7 +935,10 @@ final class GlobalHotkeyManager: NSObject, ObservableObject {
             buttons.insert(mouseButton)
         }
 
-        return buttons
+        return MiddleClickTriggerPolicy.monitoredButtons(
+            buttons,
+            middleClickEnabled: SettingsStore.shared.middleClickTriggerEnabled
+        )
     }
 
     private func setupMouseTaps() {
@@ -2256,6 +2236,16 @@ final class GlobalHotkeyManager: NSObject, ObservableObject {
 
         if let shortcut = self.primaryShortcuts.first(where: { $0.matchesMouse(button: mouseButton, modifiers: eventModifiers) }) {
             guard self.beginPrimaryShortcutPress(.mouse(shortcut)) else { return false }
+            self.handlePrimaryDictationTriggerDown()
+            return true
+        }
+
+        // The middle button invokes dictation unless a shortcut already claims it.
+        if SettingsStore.shared.middleClickTriggerEnabled,
+           MiddleClickTriggerPolicy.shouldTrigger(mouseButton: mouseButton)
+        {
+            let middleClick = HotkeyShortcut(mouseButton: MiddleClickTriggerPolicy.middleMouseButton, modifierFlags: [])
+            guard self.beginPrimaryShortcutPress(.mouse(middleClick)) else { return false }
             self.handlePrimaryDictationTriggerDown()
             return true
         }

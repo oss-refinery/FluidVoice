@@ -1025,6 +1025,7 @@ struct SettingsView: View {
                 footnote: "Auto-send presses your send key after your text is inserted."
             ) {
                 self.dictationShortcutRows
+                MiddleClickTriggerSettingsRow(hotkeyManager: hotkeyManager)
             }
             .settingsSearchTarget(.primaryDictationShortcuts)
 

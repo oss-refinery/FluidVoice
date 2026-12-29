@@ -3454,6 +3454,20 @@ final class SettingsStore: ObservableObject {
         }
     }
 
+    // MARK: - Middle Click Trigger Settings
+
+    /// Whether the middle mouse button invokes dictation. On by default.
+    var middleClickTriggerEnabled: Bool {
+        get {
+            let value = self.defaults.object(forKey: Keys.middleClickTriggerEnabled)
+            return value as? Bool ?? true
+        }
+        set {
+            objectWillChange.send()
+            self.defaults.set(newValue, forKey: Keys.middleClickTriggerEnabled)
+        }
+    }
+
     var commandModeConfirmBeforeExecute: Bool {
         get {
             // Default to true (safer - ask before running commands)
@@ -3890,6 +3904,7 @@ final class SettingsStore: ObservableObject {
             cancelRecordingHotkeyShortcut: self.cancelRecordingHotkeyShortcut,
             pasteLastTranscriptionHotkeyShortcut: self.pasteLastTranscriptionHotkeyShortcut,
             pasteLastTranscriptionShortcutEnabled: self.pasteLastTranscriptionShortcutEnabled,
+            middleClickTriggerEnabled: self.middleClickTriggerEnabled,
             showThinkingTokens: self.showThinkingTokens,
             hideFromDockAndAppSwitcher: self.hideFromDockAndAppSwitcher,
             showMainWindowAtLoginLaunch: self.showMainWindowAtLoginLaunch,
@@ -4063,6 +4078,9 @@ final class SettingsStore: ObservableObject {
         }
         if let pasteLastTranscriptionShortcutEnabled = payload.pasteLastTranscriptionShortcutEnabled {
             self.pasteLastTranscriptionShortcutEnabled = pasteLastTranscriptionShortcutEnabled
+        }
+        if let middleClickTriggerEnabled = payload.middleClickTriggerEnabled {
+            self.middleClickTriggerEnabled = middleClickTriggerEnabled
         }
         self.showThinkingTokens = payload.showThinkingTokens
         self.hideFromDockAndAppSwitcher = payload.hideFromDockAndAppSwitcher
@@ -6405,6 +6423,7 @@ private extension SettingsStore {
         static let cancelRecordingHotkeyShortcut = "CancelRecordingHotkeyShortcut"
         static let pasteLastTranscriptionHotkeyShortcut = "PasteLastTranscriptionHotkeyShortcut"
         static let pasteLastTranscriptionShortcutEnabled = "PasteLastTranscriptionShortcutEnabled"
+        static let middleClickTriggerEnabled = "MiddleClickTriggerEnabled"
         static let commandModeLinkedToGlobal = "CommandModeLinkedToGlobal"
         static let commandModeShortcutEnabled = "CommandModeShortcutEnabled"
 

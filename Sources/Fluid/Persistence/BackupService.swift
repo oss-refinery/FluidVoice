@@ -54,6 +54,8 @@ struct SettingsBackupPayload: Codable, Equatable {
     // Optional so older backup files (which predate this setting) still decode.
     let pasteLastTranscriptionHotkeyShortcut: HotkeyShortcut?
     let pasteLastTranscriptionShortcutEnabled: Bool?
+    // Optional so backups created before the middle-click trigger still decode.
+    let middleClickTriggerEnabled: Bool?
     let showThinkingTokens: Bool
     let hideFromDockAndAppSwitcher: Bool
     let showMainWindowAtLoginLaunch: Bool?

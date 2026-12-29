@@ -100,6 +100,7 @@ run_check gpu-coordinator sh Tests/run_gpu_coordinator_tests.sh
 run_check openai-asr-client sh Tests/run_openai_asr_client_tests.sh
 run_check paste-last sh Tests/run_paste_last_recording_policy_tests.sh
 run_check dictation-shortcut-routing sh Tests/run_dictation_shortcut_routing_tests.sh
+run_check middle-click-trigger sh Tests/run_middle_click_trigger_tests.sh
 run_check cleanup-service-routing sh Tests/run_cleanup_service_routing_tests.sh
 run_check shortcut-keycaps sh Tests/run_shortcut_keycaps_tests.sh
 run_check accessibility-preparation sh Tests/run_dictation_accessibility_preparation_tests.sh
