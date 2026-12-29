@@ -2566,7 +2566,7 @@ private extension GlobalHotkeyManager {
 
     private func isRecordingShortcutConfigured(_ shortcut: HotkeyShortcut, for type: HotkeyHoldModeType, selection: SettingsStore.DictationPromptSelection?) -> Bool {
         switch type {
-        case .transcription: self.primaryShortcuts.contains(shortcut)
+        case .transcription: self.primaryShortcuts.contains(shortcut) || MiddleClickTriggerPolicy.isTriggerPress(shortcut, middleClickEnabled: SettingsStore.shared.middleClickTriggerEnabled)
         case .promptMode: self.promptModeShortcutEnabled && self.promptModeShortcut == shortcut
         case .commandMode: self.commandModeShortcutEnabled && self.commandModeShortcut == shortcut
         case .rewriteMode: self.rewriteModeShortcutEnabled && self.rewriteModeShortcut == shortcut

@@ -21,4 +21,12 @@ enum MiddleClickTriggerPolicy {
         }
         return buttons
     }
+
+    /// Whether a press carries the trigger's own unmodified middle-button shortcut.
+    /// The trigger invents that shortcut, so it is never a user binding; while the
+    /// feature is on it must still count as a configured recording shortcut.
+    static func isTriggerPress(_ shortcut: HotkeyShortcut, middleClickEnabled: Bool) -> Bool {
+        guard middleClickEnabled, shortcut.isMouseShortcut, let button = shortcut.mouseButton else { return false }
+        return button == self.middleMouseButton && shortcut.relevantModifierFlags.isEmpty
+    }
 }

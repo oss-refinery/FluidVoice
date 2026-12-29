@@ -651,6 +651,11 @@ final class HotkeyShortcutTests: XCTestCase {
 
     @MainActor
     func testPrimaryToggleMouseMissingReleaseCannotActivateUnmodifiedClick() async throws {
+        // The middle-click trigger claims an unmodified middle button; this test
+        // checks release matching for the shortcut-claimed button, so turn it off.
+        let previousMiddleClickTrigger = SettingsStore.shared.middleClickTriggerEnabled
+        SettingsStore.shared.middleClickTriggerEnabled = false
+        defer { SettingsStore.shared.middleClickTriggerEnabled = previousMiddleClickTrigger }
         var starts = 0
         let manager = self.makePrimaryReleaseTestManager(asr: ASRService(), onStart: { starts += 1 })
         manager.updatePrimaryShortcuts([HotkeyShortcut(mouseButton: 2, modifierFlags: .control)])
@@ -668,6 +673,24 @@ final class HotkeyShortcutTests: XCTestCase {
         down.flags = .maskControl
         _ = manager.handleMouseShortcutEvent(type: .otherMouseDown, event: down)
         _ = manager.handleMouseShortcutEvent(type: .otherMouseUp, event: up)
+        for _ in 0..<10 {
+            await Task.yield()
+        }
+        XCTAssertEqual(starts, 1)
+    }
+
+    @MainActor
+    func testMiddleClickTogglesDictationOnCleanPress() async throws {
+        var starts = 0
+        let manager = self.makePrimaryReleaseTestManager(asr: ASRService(), onStart: { starts += 1 })
+        let previousMiddleClickTrigger = SettingsStore.shared.middleClickTriggerEnabled
+        SettingsStore.shared.middleClickTriggerEnabled = true
+        defer { SettingsStore.shared.middleClickTriggerEnabled = previousMiddleClickTrigger }
+        let down = try XCTUnwrap(CGEvent(mouseEventSource: nil, mouseType: .otherMouseDown, mouseCursorPosition: .zero, mouseButton: .center))
+        let up = try XCTUnwrap(CGEvent(mouseEventSource: nil, mouseType: .otherMouseUp, mouseCursorPosition: .zero, mouseButton: .center))
+        // A clean unmodified middle press is consumed and toggles dictation on release.
+        XCTAssertNil(manager.handleMouseShortcutEvent(type: .otherMouseDown, event: down))
+        XCTAssertNil(manager.handleMouseShortcutEvent(type: .otherMouseUp, event: up))
         for _ in 0..<10 {
             await Task.yield()
         }
