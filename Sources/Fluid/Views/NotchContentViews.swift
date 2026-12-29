@@ -1102,6 +1102,8 @@ struct NotchExpandedView: View {
                     .id(self.contentState.spokenSendCountdownID)
                     .transition(.scale(scale: 0.8).combined(with: .opacity))
                 }
+
+                OverlayCloseButton(diameter: 16, iconSize: 8)
             }
             .frame(maxWidth: .infinity, alignment: .center)
             .offset(x: 4, y: 0)

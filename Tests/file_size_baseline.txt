@@ -38,7 +38,7 @@ Sources/Fluid/UI/MeetingTranscriptionView.swift 2271
 Sources/Fluid/UI/SettingsView.swift 2894
 Sources/Fluid/UI/WelcomeView.swift 2610
 Sources/Fluid/Views/AutomaticDictionaryCorrectionOverlay.swift 1278
-Sources/Fluid/Views/BottomOverlayView.swift 3859
-Sources/Fluid/Views/NotchContentViews.swift 2109
+Sources/Fluid/Views/BottomOverlayView.swift 3866
+Sources/Fluid/Views/NotchContentViews.swift 2111
 scripts/dictation_log_summary.py 1234
 tools/meeting_playback_stage05_signal_gate.py 1428

@@ -3465,14 +3465,17 @@ struct BottomOverlayView: View {
             self.leadingAppContextView
         }
         .overlay(alignment: .trailing) {
-            if self.isPromptSelectableMode, self.isCompactExpanded {
-                self.promptSelectorView
-                    .transition(self.reduceMotion ? .opacity : .pillChip)
-            } else if !self.isPromptSelectableMode {
-                Text(self.modeLabel)
-                    .font(.fluidSystem(size: self.layout.modeFontSize, weight: .semibold))
-                    .foregroundStyle(self.modeColor)
-                    .lineLimit(1)
+            HStack(spacing: 6) {
+                if self.isPromptSelectableMode, self.isCompactExpanded {
+                    self.promptSelectorView
+                        .transition(self.reduceMotion ? .opacity : .pillChip)
+                } else if !self.isPromptSelectableMode {
+                    Text(self.modeLabel)
+                        .font(.fluidSystem(size: self.layout.modeFontSize, weight: .semibold))
+                        .foregroundStyle(self.modeColor)
+                        .lineLimit(1)
+                }
+                OverlayCloseButton(diameter: 16, iconSize: 8)
             }
         }
     }
@@ -3613,8 +3616,12 @@ struct BottomOverlayView: View {
                             HStack(spacing: 4) {
                                 self.promptSelectorView
                                 self.actionsSelectorView
+                                OverlayCloseButton(diameter: 16, iconSize: 8)
                             }
                             .offset(x: 6)
+                        } else if self.isPillSize {
+                            OverlayCloseButton(diameter: 14, iconSize: 7)
+                                .offset(x: 4)
                         }
                     }
                 }
